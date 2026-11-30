@@ -23,6 +23,7 @@ uv run ruff format . ../scripts   # formatage
 uv run mypy src tests             # types (mode strict)
 uv run alembic upgrade head       # applique les migrations à la base de dev
 uv run alembic check              # échoue si un modèle a changé sans migration
+uv run python -m app.import_cards # importe data/cards/cards.json (idempotent, ne supprime rien)
 ```
 
 Frontend, depuis `frontend/` : `npm run lint`, `npm run format:check`, `npm test`, `npm run build`.
@@ -56,6 +57,10 @@ Tout d'un coup, depuis la racine : `pre-commit run --all-files`.
 - **Images des cartes hors Git** (contenu protégé) : `data/cards/large/` et `thumb/` sont ignorés,
   et un hook pre-commit refuse tout ajout forcé. `cards.json`, lui, est versionné et n'est pas
   reformaté (exclu de pre-commit).
+- **`cards.position` est une contrainte unique DIFFÉRÉE** (vérifiée au COMMIT) : l'import peut
+  décaler toutes les positions. Les tests ne commitent jamais : pour vérifier une contrainte
+  différée dans un test, exécuter `SET CONSTRAINTS ALL IMMEDIATE`. Alembic ne détecte pas un
+  changement de `deferrable` : migration à la main.
 - La table des sessions utilisateur s'appelle `sessions`, mais le modèle Python est `UserSession`
   (pour ne pas confondre avec la session SQLAlchemy).
 - TypeScript est figé en `~6.0` : `typescript-eslint` ne supporte pas encore la version suivante.

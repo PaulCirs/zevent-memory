@@ -127,6 +127,13 @@ class Artist(Base):
 
 class Card(Base):
     __tablename__ = "cards"
+    __table_args__ = (
+        # Contrainte DIFFÉRÉE : vérifiée au COMMIT et pas après chaque UPDATE. Quand une
+        # carte s'insère au milieu de cards.json, toutes les positions suivantes se décalent
+        # de 1 ; pendant l'import, deux cartes ont un instant la même position.
+        # ATTENTION : Alembic ne détecte pas un changement de `deferrable` (migration à la main).
+        UniqueConstraint("position", deferrable=True, initially="DEFERRED"),
+    )
 
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
     # Identifiant de la carte dans cards.json : l'import s'en sert pour la retrouver.
@@ -139,8 +146,8 @@ class Card(Base):
     image_large: Mapped[str]
     image_thumb: Mapped[str]
     artist_id: Mapped[int | None] = mapped_column(ForeignKey("artists.id"), index=True)
-    # Ordre d'affichage (1 à 105, BO1 à BO5, puis 106 et suite).
-    position: Mapped[int] = mapped_column(unique=True)
+    # Ordre d'affichage (1 à 105, BO1 à BO5, puis 106 et suite). Unique : voir __table_args__.
+    position: Mapped[int]
 
 
 class BoosterOpening(Base):
