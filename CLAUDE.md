@@ -1,0 +1,63 @@
+# CLAUDE.md
+
+Repères pour travailler dans ce repo (lu automatiquement par Claude Code ; utile aussi à tout
+contributeur). Pour installer et lancer le projet, voir le [README](README.md).
+
+## Le projet
+
+ZEvent Memory : application web d'ouverture de boosters de cartes. Monorepo :
+
+- `backend/` : API FastAPI, SQLAlchemy 2 async (asyncpg), Alembic, pydantic-settings. Python 3.14, uv.
+- `frontend/` : React 19 + TypeScript (Vite), Vitest. Node 24, npm.
+- `scripts/fetch_cards.py` : génère `data/cards/cards.json` et télécharge les images.
+- Base : PostgreSQL 19 en Docker (`compose.yaml`, seul service en Docker en dev).
+
+## Commandes
+
+Backend, depuis `backend/` :
+
+```sh
+uv run pytest                     # tests (PostgreSQL doit tourner)
+uv run ruff check . ../scripts    # lint
+uv run ruff format . ../scripts   # formatage
+uv run mypy src tests             # types (mode strict)
+uv run alembic upgrade head       # applique les migrations à la base de dev
+uv run alembic check              # échoue si un modèle a changé sans migration
+```
+
+Frontend, depuis `frontend/` : `npm run lint`, `npm run format:check`, `npm test`, `npm run build`.
+
+Tout d'un coup, depuis la racine : `pre-commit run --all-files`.
+
+## Conventions
+
+- Code, commentaires, noms de tests, messages de commit et docs : **en français**.
+- Une branche par tâche (`feat/…`, `fix/…`, `docs/…`, `test/…`), une PR par sous-issue avec
+  `Closes #N`. `main` est protégée : la CI (jobs `backend` et `frontend`) doit passer.
+- Commits au format Conventional Commits ; merge en squash.
+- Le modèle (`backend/src/app/models.py`) et sa migration vont dans la même PR. On ne modifie
+  jamais une migration déjà mergée : on en écrit une nouvelle.
+- Valeurs fixes (rareté, variante…) : colonne texte + contrainte CHECK, pas d'ENUM PostgreSQL.
+- Dates : toujours `DateTime(timezone=True)` (mappé automatiquement pour `datetime`).
+- Images : stockées en base sous forme de chemin relatif (`large/…webp`), jamais d'URL absolue.
+
+## Pièges connus
+
+- **`127.0.0.1`, pas `localhost`** dans `DATABASE_URL` : sous Windows, `localhost` essaie d'abord
+  l'IPv6 et la connexion met plus de 2 minutes à échouer.
+- **Relire chaque migration autogénérée** (`alembic revision --autogenerate`). Alembic ne voit pas :
+  un changement de liste dans une contrainte CHECK, un renommage (il propose suppression + création,
+  donc perte de données), certains index partiels. Les noms de contraintes suivent la convention
+  `NAMING_CONVENTION` de `models.py`.
+- **Les tests ne touchent jamais la base de dev** : `tests/conftest.py` bascule sur
+  `<base>_test`, la recrée et la migre à chaque lancement ; chaque test tourne dans une transaction
+  annulée. Utiliser les fixtures existantes (`session`, `client`…) plutôt qu'ouvrir sa propre
+  connexion.
+- **Images des cartes hors Git** (contenu protégé) : `data/cards/large/` et `thumb/` sont ignorés,
+  et un hook pre-commit refuse tout ajout forcé. `cards.json`, lui, est versionné et n'est pas
+  reformaté (exclu de pre-commit).
+- La table des sessions utilisateur s'appelle `sessions`, mais le modèle Python est `UserSession`
+  (pour ne pas confondre avec la session SQLAlchemy).
+- TypeScript est figé en `~6.0` : `typescript-eslint` ne supporte pas encore la version suivante.
+- `.env` n'est jamais versionné ; le modèle est `.env.example`. En CI, la config passe par les
+  variables d'environnement du workflow.
