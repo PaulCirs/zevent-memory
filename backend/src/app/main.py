@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_engine, get_session
+from app.routes import connexion
 
 
 @asynccontextmanager
@@ -17,6 +18,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="ZEvent Memory", lifespan=lifespan)
+app.include_router(connexion.router)
 
 
 @app.get("/api/health")

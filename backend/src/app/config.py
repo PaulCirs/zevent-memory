@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
     database_url: str
+    # Cookie de session envoyé seulement en HTTPS. Vrai par défaut : un oubli de
+    # configuration en prod laisse le cookie protégé. À mettre à false en dev (HTTP).
+    cookie_secure: bool = True
 
 
 @lru_cache

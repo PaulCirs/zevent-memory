@@ -64,5 +64,8 @@ Tout d'un coup, depuis la racine : `pre-commit run --all-files`.
 - La table des sessions utilisateur s'appelle `sessions`, mais le modèle Python est `UserSession`
   (pour ne pas confondre avec la session SQLAlchemy).
 - TypeScript est figé en `~6.0` : `typescript-eslint` ne supporte pas encore la version suivante.
+- **Config : l'environnement passe avant `.env`**, qui n'est lu que pour les variables absentes.
+  Dans un test, supprimer une variable (`monkeypatch.delenv`) la fait relire dans le `.env`
+  local : la fixer avec `monkeypatch.setenv`, puis `get_settings.cache_clear()`.
 - `.env` n'est jamais versionné ; le modèle est `.env.example`. En CI, la config passe par les
   variables d'environnement du workflow.
