@@ -15,12 +15,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.db import get_session
+from app.joueurs import trouver_joueur
 from app.models import User
 from app.mots_de_passe import doit_rehacher, hacher, verifier
 from app.sessions import NOM_COOKIE, creer_session, supprimer_session, utilisateur_courant
@@ -47,16 +47,20 @@ class Identifiants(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
+# Règles d'un NOUVEAU mot de passe (inscription, réinitialisation par l'admin) : 12 caractères
+# minimum, aucune règle de composition (majuscule, chiffre…). C'est la longueur qui rend un
+# mot de passe difficile à deviner, les règles poussent surtout vers « Motdepasse1! ».
+# Jamais appliquées à la connexion : on y vérifie le mot de passe, pas sa forme.
+NouveauMotDePasse = Annotated[str, Field(min_length=12, max_length=256)]
+
+
 class NouveauCompte(BaseModel):
     """Règles de création d'un compte (le doc de conception, section Comptes)."""
 
     # Lettres ASCII seulement : avec les lettres Unicode, « аlice » (а cyrillique) et
     # « alice » seraient deux pseudos différents mais identiques à l'écran.
     username: str = Field(pattern=r"^[A-Za-z0-9_-]{3,20}$")
-    # 12 caractères minimum, aucune règle de composition (majuscule, chiffre…) : c'est la
-    # longueur qui rend un mot de passe difficile à deviner, les règles poussent surtout vers
-    # « Motdepasse1! ». Les règles ne s'appliquent qu'ici, jamais à la connexion.
-    password: str = Field(min_length=12, max_length=256)
+    password: NouveauMotDePasse
 
 
 class Moi(BaseModel):
@@ -124,11 +128,8 @@ async def connexion(
     jeton_actuel: Annotated[str | None, Cookie(alias=NOM_COOKIE)] = None,
 ) -> Moi:
     """Vérifie pseudo et mot de passe, puis pose le cookie de session."""
-    # Insensible à la casse : « Alice » peut se connecter en tapant « alice ». Même expression
-    # que l'index uq_users_username_lower, que PostgreSQL peut donc utiliser.
-    user = await db.scalar(
-        select(User).where(func.lower(User.username) == func.lower(identifiants.username))
-    )
+    # Insensible à la casse : « Alice » peut se connecter en tapant « alice ».
+    user = await trouver_joueur(db, identifiants.username)
 
     # asyncio.to_thread : Argon2 bloque le thread ≈ 50 ms. Exécuté dans un thread à part,
     # il laisse le serveur traiter les autres requêtes pendant ce temps.

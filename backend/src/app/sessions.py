@@ -110,6 +110,14 @@ async def supprimer_session(db: AsyncSession, jeton: str) -> None:
     await db.execute(delete(UserSession).where(UserSession.token_hash == _hacher_jeton(jeton)))
 
 
+async def supprimer_sessions_du_joueur(db: AsyncSession, user: User) -> None:
+    """Supprime TOUTES les sessions de `user` : il est déconnecté de tous ses appareils.
+
+    Ne commite pas.
+    """
+    await db.execute(delete(UserSession).where(UserSession.user_id == user.id))
+
+
 async def utilisateur_courant(
     db: Annotated[AsyncSession, Depends(get_session)],
     jeton: Annotated[str | None, Cookie(alias=NOM_COOKIE)] = None,
@@ -126,4 +134,15 @@ async def utilisateur_courant(
     # Valide une éventuelle prolongation de la session. expire_on_commit=False (voir db.py) :
     # `user` reste lisible après le commit.
     await db.commit()
+    return user
+
+
+async def admin_courant(user: Annotated[User, Depends(utilisateur_courant)]) -> User:
+    """Dépendance FastAPI : le joueur connecté, à condition qu'il soit admin.
+
+    S'appuie sur `utilisateur_courant` : pas connecté → 401 (« qui es-tu ? »). Connecté mais
+    pas admin → 403 (« je sais qui tu es, mais c'est interdit »).
+    """
+    if not user.is_admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Réservé à l'admin")
     return user
