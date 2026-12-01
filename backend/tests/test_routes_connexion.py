@@ -73,6 +73,26 @@ async def test_hors_dev_le_cookie_est_secure(client: AsyncClient, alice: User) -
     assert "Secure" in reponse.headers["set-cookie"]
 
 
+async def test_la_connexion_ignore_la_casse_du_pseudo(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    session.add(User(username="Alice", password_hash=hacher("secret123")))
+    await session.flush()
+
+    reponse = await client.post("/api/connexion", json={**ALICE, "username": "aLiCe"})
+
+    assert reponse.status_code == 200
+    # Le joueur est renvoyé avec la casse choisie à l'inscription, pas celle tapée.
+    assert reponse.json()["username"] == "Alice"
+
+
+async def test_la_casse_du_mot_de_passe_compte(client: AsyncClient, alice: User) -> None:
+    # Seul le pseudo ignore la casse : « Secret123 » n'est pas « secret123 ».
+    reponse = await client.post("/api/connexion", json={**ALICE, "password": "SECRET123"})
+
+    assert reponse.status_code == 401
+
+
 async def test_un_mauvais_mot_de_passe_est_refuse(
     client: AsyncClient, session: AsyncSession, alice: User
 ) -> None:

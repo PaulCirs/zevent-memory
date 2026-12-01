@@ -77,8 +77,24 @@ async def test_un_nouveau_joueur_a_24_boosters_et_n_est_pas_admin(session: Async
 async def test_deux_joueurs_ne_peuvent_pas_avoir_le_meme_nom(session: AsyncSession) -> None:
     await creer_joueur(session, "alice")
 
-    with pytest.raises(IntegrityError, match="uq_users_username"):
+    with pytest.raises(IntegrityError, match="uq_users_username_lower"):
         await creer_joueur(session, "alice")
+
+
+async def test_deux_noms_ne_differant_que_par_la_casse_sont_refuses(
+    session: AsyncSession,
+) -> None:
+    await creer_joueur(session, "Alice")
+
+    with pytest.raises(IntegrityError, match="uq_users_username_lower"):
+        await creer_joueur(session, "aLICE")
+
+
+async def test_le_nom_garde_sa_casse(session: AsyncSession) -> None:
+    user = await creer_joueur(session, "Alice")
+    await session.refresh(user)
+
+    assert user.username == "Alice"
 
 
 async def test_le_stock_de_boosters_ne_peut_pas_etre_negatif(session: AsyncSession) -> None:
