@@ -48,7 +48,8 @@ Tout d'un coup, depuis la racine : `pre-commit run --all-files`.
   l'IPv6 et la connexion met plus de 2 minutes à échouer.
 - **Relire chaque migration autogénérée** (`alembic revision --autogenerate`). Alembic ne voit pas :
   un changement de liste dans une contrainte CHECK, un renommage (il propose suppression + création,
-  donc perte de données), certains index partiels. Les noms de contraintes suivent la convention
+  donc perte de données), certains index partiels, les index sur expression
+  (`lower(username)`). Les noms de contraintes suivent la convention
   `NAMING_CONVENTION` de `models.py`.
 - **Les tests ne touchent jamais la base de dev** : `tests/conftest.py` bascule sur
   `<base>_test`, la recrée et la migre à chaque lancement ; chaque test tourne dans une transaction

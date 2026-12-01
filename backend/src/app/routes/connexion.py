@@ -1,4 +1,5 @@
-"""Routes de connexion : POST /api/connexion, POST /api/deconnexion, GET /api/moi.
+"""Routes de connexion : POST /api/inscription, POST /api/connexion, POST /api/deconnexion,
+GET /api/moi.
 
 Le cookie de session est :
 - HttpOnly : le JavaScript de la page ne peut pas le lire, une faille XSS ne vole donc pas
@@ -14,7 +15,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -45,6 +47,18 @@ class Identifiants(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
+class NouveauCompte(BaseModel):
+    """Règles de création d'un compte (le doc de conception, section Comptes)."""
+
+    # Lettres ASCII seulement : avec les lettres Unicode, « аlice » (а cyrillique) et
+    # « alice » seraient deux pseudos différents mais identiques à l'écran.
+    username: str = Field(pattern=r"^[A-Za-z0-9_-]{3,20}$")
+    # 12 caractères minimum, aucune règle de composition (majuscule, chiffre…) : c'est la
+    # longueur qui rend un mot de passe difficile à deviner, les règles poussent surtout vers
+    # « Motdepasse1! ». Les règles ne s'appliquent qu'ici, jamais à la connexion.
+    password: str = Field(min_length=12, max_length=256)
+
+
 class Moi(BaseModel):
     """Ce que le frontend sait du joueur connecté (jamais le hachage du mot de passe)."""
 
@@ -55,6 +69,53 @@ class Moi(BaseModel):
     is_admin: bool
 
 
+async def _ouvrir_session(
+    db: AsyncSession, response: Response, user: User, jeton_actuel: str | None
+) -> None:
+    """Crée la session de `user`, commite, et pose le cookie dans la réponse."""
+    # Le navigateur avait déjà une session (reconnexion, ou inscription d'un second compte
+    # depuis le même navigateur) : l'ancienne ne sert plus.
+    if jeton_actuel:
+        await supprimer_session(db, jeton_actuel)
+    jeton = await creer_session(db, user)
+    await db.commit()
+
+    response.set_cookie(
+        NOM_COOKIE,
+        jeton,
+        max_age=int(DUREE_COOKIE.total_seconds()),
+        httponly=True,
+        samesite="lax",
+        secure=get_settings().cookie_secure,
+    )
+
+
+@router.post("/inscription", status_code=status.HTTP_201_CREATED)
+async def inscription(
+    compte: NouveauCompte,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    jeton_actuel: Annotated[str | None, Cookie(alias=NOM_COOKIE)] = None,
+) -> Moi:
+    """Crée un compte, puis connecte directement le joueur (pas de second formulaire)."""
+    password_hash = await asyncio.to_thread(hacher, compte.password)
+    user = User(username=compte.username, password_hash=password_hash)
+
+    # On ne vérifie pas « le pseudo est-il libre ? » avant d'insérer : entre la vérification
+    # et l'insertion, quelqu'un d'autre pourrait le prendre. C'est l'index unique sur
+    # lower(username) qui tranche, et on traduit son refus en 409.
+    # begin_nested() = un SAVEPOINT : si l'insertion échoue, seul ce point de sauvegarde est
+    # annulé, et la session reste utilisable.
+    try:
+        async with db.begin_nested():
+            db.add(user)
+    except IntegrityError:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Ce pseudo est déjà pris") from None
+
+    await _ouvrir_session(db, response, user, jeton_actuel)
+    return Moi.model_validate(user)
+
+
 @router.post("/connexion")
 async def connexion(
     identifiants: Identifiants,
@@ -63,7 +124,11 @@ async def connexion(
     jeton_actuel: Annotated[str | None, Cookie(alias=NOM_COOKIE)] = None,
 ) -> Moi:
     """Vérifie pseudo et mot de passe, puis pose le cookie de session."""
-    user = await db.scalar(select(User).where(User.username == identifiants.username))
+    # Insensible à la casse : « Alice » peut se connecter en tapant « alice ». Même expression
+    # que l'index uq_users_username_lower, que PostgreSQL peut donc utiliser.
+    user = await db.scalar(
+        select(User).where(func.lower(User.username) == func.lower(identifiants.username))
+    )
 
     # asyncio.to_thread : Argon2 bloque le thread ≈ 50 ms. Exécuté dans un thread à part,
     # il laisse le serveur traiter les autres requêtes pendant ce temps.
@@ -79,20 +144,7 @@ async def connexion(
     if doit_rehacher(user.password_hash):
         user.password_hash = await asyncio.to_thread(hacher, identifiants.password)
 
-    # Reconnexion depuis le même navigateur : l'ancienne session ne sert plus.
-    if jeton_actuel:
-        await supprimer_session(db, jeton_actuel)
-    jeton = await creer_session(db, user)
-    await db.commit()
-
-    response.set_cookie(
-        NOM_COOKIE,
-        jeton,
-        max_age=int(DUREE_COOKIE.total_seconds()),
-        httponly=True,
-        samesite="lax",
-        secure=get_settings().cookie_secure,
-    )
+    await _ouvrir_session(db, response, user, jeton_actuel)
     return Moi.model_validate(user)
 
 

@@ -91,7 +91,9 @@ class User(Base):
     __table_args__ = (CheckConstraint("booster_stock >= 0", name="booster_stock_positif"),)
 
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
-    username: Mapped[str] = mapped_column(unique=True)
+    # Unique sans tenir compte des majuscules : voir l'index uq_users_username_lower plus bas.
+    # La casse choisie à l'inscription est gardée pour l'affichage (« Alice » reste « Alice »).
+    username: Mapped[str]
     password_hash: Mapped[str]
     is_admin: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -99,6 +101,14 @@ class User(Base):
     # se calcule à partir de ces deux valeurs : pas de tâche planifiée.
     booster_stock: Mapped[int] = mapped_column(server_default=text("24"))
     booster_stock_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+# Index unique sur EXPRESSION : PostgreSQL y range lower(username) et non la colonne telle
+# quelle. « Alice » existe déjà → « alice » et « ALICE » sont refusés. La connexion cherche
+# avec la même expression (lower(username) = lower(:pseudo)), ce qui lui permet d'utiliser
+# cet index. Défini hors de la classe pour pouvoir écrire func.lower(User.username).
+# ATTENTION : Alembic ne gère pas bien les index sur expression (migration écrite à la main).
+Index("uq_users_username_lower", func.lower(User.username), unique=True)
 
 
 class UserSession(Base):
