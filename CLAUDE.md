@@ -24,6 +24,7 @@ uv run mypy src tests             # types (mode strict)
 uv run alembic upgrade head       # applique les migrations à la base de dev
 uv run alembic check              # échoue si un modèle a changé sans migration
 uv run python -m app.import_cards # importe data/cards/cards.json (idempotent, ne supprime rien)
+uv run python -m app.creer_admin <pseudo>  # donne les droits d'admin à un compte déjà inscrit
 ```
 
 Frontend, depuis `frontend/` : `npm run lint`, `npm run format:check`, `npm test`, `npm run build`.
