@@ -29,6 +29,8 @@ MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "migrations"
 URL_DEV = make_url(get_settings().database_url)
 URL_TEST = URL_DEV.set(database=f"{URL_DEV.database}_test")
 os.environ["DATABASE_URL"] = URL_TEST.render_as_string(hide_password=False)
+# Le client de test parle en HTTP (http://test) : un cookie Secure ne lui serait jamais renvoyé.
+os.environ["COOKIE_SECURE"] = "false"
 get_settings.cache_clear()
 get_engine.cache_clear()
 
