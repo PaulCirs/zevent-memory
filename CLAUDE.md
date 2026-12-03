@@ -31,6 +31,9 @@ Frontend, depuis `frontend/` : `npm run lint`, `npm run format:check`, `npm test
 
 Tout d'un coup, depuis la racine : `pre-commit run --all-files`.
 
+Image de prod de l'API, depuis la **racine** (le contexte doit contenir `data/cards/cards.json`) :
+`docker build -f backend/Dockerfile -t zevent-memory-api .`
+
 ## Conventions
 
 - Code, commentaires, noms de tests, messages de commit et docs : **en français**.

@@ -1,0 +1,17 @@
+# Fichiers envoyés à Docker pour construire backend/Dockerfile (Docker lit ce fichier parce
+# qu'il porte le nom du Dockerfile + .dockerignore).
+#
+# Liste blanche : on exclut tout, puis on réautorise le strict nécessaire. Le contexte est la
+# racine du repo : sans ça, Docker recevrait aussi node_modules, .venv, .env (secrets !) et
+# les images des cartes (contenu protégé, des centaines de Mo).
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/README.md
+!backend/alembic.ini
+!backend/src/
+!backend/migrations/
+!data/cards/cards.json
+
+# Même dans les dossiers autorisés : pas de caches Python.
+**/__pycache__
