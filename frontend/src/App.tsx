@@ -1,31 +1,81 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Navigate, Route, Routes } from 'react-router'
+import Accueil from './Accueil'
+import { moi, type Joueur } from './api'
+import PageConnexion from './PageConnexion'
 
-type Health = { status: 'loading' } | { status: 'ok' } | { status: 'error' }
+// undefined : on ne sait pas encore (GET /api/moi en cours) ; null : personne n'est
+// connecté. Sans l'état « on ne sait pas », la page de connexion s'afficherait un
+// instant au chargement, même pour un joueur connecté.
+type EtatJoueur = Joueur | null | undefined
 
 export default function App() {
-  const [health, setHealth] = useState<Health>({ status: 'loading' })
+  const [joueur, setJoueur] = useState<EtatJoueur>(undefined)
+  const [serveurInjoignable, setServeurInjoignable] = useState(false)
 
+  // Au chargement : le navigateur a peut-être un cookie de session valide.
   useEffect(() => {
-    fetch('/api/health')
-      .then((response) => {
-        setHealth(response.ok ? { status: 'ok' } : { status: 'error' })
-      })
+    moi()
+      .then(setJoueur)
       .catch(() => {
-        setHealth({ status: 'error' })
+        setServeurInjoignable(true)
       })
   }, [])
 
+  if (serveurInjoignable) {
+    return <p role="alert">Serveur injoignable, réessaie dans un instant.</p>
+  }
+  if (joueur === undefined) {
+    return <p>Chargement…</p>
+  }
+
+  // <Navigate> redirige : on ne voit la page de connexion que déconnecté, et
+  // l'accueil que connecté. `replace` évite d'empiler la redirection dans l'historique.
+  const siDeconnecte = (page: ReactNode) =>
+    joueur === null ? page : <Navigate to="/" replace />
+
+  // key : les deux routes affichent un PageConnexion au même endroit. Sans key différente,
+  // React réutiliserait le même composant en passant de l'une à l'autre, et garderait son
+  // état (message d'erreur, champs remplis). Une autre key = un composant neuf.
   return (
-    <main>
-      <h1>ZEvent Memory</h1>
-      <p>
-        API :{' '}
-        {health.status === 'loading'
-          ? 'vérification…'
-          : health.status === 'ok'
-            ? 'OK'
-            : 'injoignable'}
-      </p>
-    </main>
+    <Routes>
+      <Route
+        path="/connexion"
+        element={siDeconnecte(
+          <PageConnexion
+            key="connexion"
+            mode="connexion"
+            onConnecte={setJoueur}
+          />,
+        )}
+      />
+      <Route
+        path="/inscription"
+        element={siDeconnecte(
+          <PageConnexion
+            key="inscription"
+            mode="inscription"
+            onConnecte={setJoueur}
+          />,
+        )}
+      />
+      <Route
+        path="/"
+        element={
+          joueur === null ? (
+            <Navigate to="/connexion" replace />
+          ) : (
+            <Accueil
+              joueur={joueur}
+              onDeconnecte={() => {
+                setJoueur(null)
+              }}
+            />
+          )
+        }
+      />
+      {/* Toute autre adresse : retour à l'accueil (qui renvoie vers /connexion au besoin). */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }
