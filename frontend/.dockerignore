@@ -1,0 +1,10 @@
+# Fichiers à ne pas envoyer à Docker pour construire frontend/Dockerfile.
+# node_modules : réinstallé dans l'image par npm ci (et celui de Windows ne marcherait pas
+# sous Linux). dist : reconstruit dans l'image.
+node_modules
+dist
+coverage
+.env
+.env.*
+Dockerfile
+.dockerignore

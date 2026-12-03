@@ -33,6 +33,7 @@ Tout d'un coup, depuis la racine : `pre-commit run --all-files`.
 
 Image de prod de l'API, depuis la **racine** (le contexte doit contenir `data/cards/cards.json`) :
 `docker build -f backend/Dockerfile -t zevent-memory-api .`
+Image de prod du front (nginx), depuis la racine : `docker build -t zevent-memory-front frontend`
 
 ## Conventions
 
