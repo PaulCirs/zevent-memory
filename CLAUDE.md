@@ -35,6 +35,9 @@ Image de prod de l'API, depuis la **racine** (le contexte doit contenir `data/ca
 `docker build -f backend/Dockerfile -t zevent-memory-api .`
 Image de prod du front (nginx), depuis la racine : `docker build -t zevent-memory-front frontend`
 
+La CI (job `docker`) construit ces deux images à chaque PR et ne les publie sur GHCR que sur
+`main`, sous `ghcr.io/paulcirs/zevent-memory-{api,front}:<hash complet du commit>`.
+
 ## Conventions
 
 - Code, commentaires, noms de tests, messages de commit et docs : **en français**.
