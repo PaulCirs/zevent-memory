@@ -42,6 +42,10 @@ Sauvegardes de la base de prod (pile `deploy/compose.yaml` démarrée) : `deploy
 (pg_dump + rotation 7 quotidiennes / 4 hebdomadaires / 6 mensuelles dans `$BACKUP_DIR`) et
 `deploy/restore.sh <fichier.dump>` (remplace la base, après une sauvegarde de sécurité).
 
+Déploiement, sur le serveur dans le clone du repo : `deploy/deploy.sh <hash complet d'un
+commit de main>` (checkout du commit, images GHCR, sauvegarde, migrations, import des cartes,
+redémarrage). Revenir en arrière = relancer avec la version précédente.
+
 ## Conventions
 
 - Code, commentaires, noms de tests, messages de commit et docs : **en français**.
