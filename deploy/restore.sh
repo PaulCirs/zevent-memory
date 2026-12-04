@@ -9,7 +9,9 @@
 #   3. base supprimée puis recréée vide, et dump restauré dedans ;
 #   4. migrations (un dump ancien peut dater d'avant les dernières) puis redémarrage de l'API.
 
-set -euo pipefail
+# -E : le `trap … ERR` plus bas s'applique aussi dans les fonctions (sans lui, une erreur
+# dans compose() n'afficherait pas comment revenir en arrière).
+set -Eeuo pipefail
 
 DOSSIER_DEPLOY="$(cd "$(dirname "$0")" && pwd)"
 BACKUP_DIR="${BACKUP_DIR:-/srv/zevent-memory/backups}"

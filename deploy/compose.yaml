@@ -10,7 +10,7 @@
 #   docker compose -f deploy/compose.yaml run --rm api python -m app.import_cards # cartes
 #   docker compose -f deploy/compose.yaml logs -f api                             # logs
 #
-# Ces étapes seront enchaînées par deploy/deploy.sh (4.6).
+# Ces étapes sont enchaînées par deploy/deploy.sh <version>.
 
 # Nom du projet, fixé : sinon Compose prendrait le nom du dossier, et sur le poste la pile
 # de prod et la base de dev partageraient le même nom de projet et de volume. Un
