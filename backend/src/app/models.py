@@ -98,7 +98,8 @@ class User(Base):
     is_admin: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     # Boosters disponibles au moment `booster_stock_at`. La recharge (1 par heure, 48 max)
-    # se calcule à partir de ces deux valeurs : pas de tâche planifiée.
+    # se calcule à partir de ces deux valeurs : pas de tâche planifiée (app/regles.py).
+    # Le 24 doit rester égal à REGLES.stock_depart (vérifié par un test).
     booster_stock: Mapped[int] = mapped_column(server_default=text("24"))
     booster_stock_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
