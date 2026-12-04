@@ -89,6 +89,36 @@ async def test_stock_plein_sans_prochaine_recharge(
     assert corps == {"stock": REGLES.stock_max, "prochaine_recharge": None}
 
 
+async def test_stock_vide(client: AsyncClient, session: AsyncSession, alice: User) -> None:
+    await _fixer_stock(session, alice, 0, il_y_a=timedelta(minutes=15))
+
+    corps = (await client.get("/api/boosters")).json()
+
+    assert corps["stock"] == 0
+    attendu = await _maintenant(session) + timedelta(minutes=45)
+    assert datetime.fromisoformat(corps["prochaine_recharge"]) == attendu
+
+
+async def test_une_date_dans_le_futur_ne_retire_rien(
+    client: AsyncClient, session: AsyncSession, alice: User
+) -> None:
+    await _fixer_stock(session, alice, 10, il_y_a=-timedelta(hours=2))
+
+    corps = (await client.get("/api/boosters")).json()
+
+    assert corps["stock"] == 10
+
+
+async def test_la_prochaine_recharge_porte_son_fuseau_horaire(
+    client: AsyncClient, alice: User
+) -> None:
+    # Sans fuseau, le navigateur l'interpréterait en heure locale du joueur : décalage d'une
+    # ou deux heures sur le compte à rebours.
+    corps = (await client.get("/api/boosters")).json()
+
+    assert datetime.fromisoformat(corps["prochaine_recharge"]).tzinfo is not None
+
+
 async def test_la_lecture_du_stock_ne_modifie_pas_la_base(
     client: AsyncClient, session: AsyncSession, alice: User
 ) -> None:

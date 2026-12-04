@@ -4,6 +4,7 @@ Fonctions pures : pas de base, pas d'horloge. Les dates sont fixées à la main.
 """
 
 import dataclasses
+import random
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -43,6 +44,8 @@ def test_les_regles_sont_celles_du_doc_de_conception() -> None:
         {"taux_cinquieme_carte_golden": {Rarity.RARE: 1.0, Rarity.EPIC: 0.0}},
         {"taux_cinquieme_carte_golden": {Rarity.RARE: 1.1, Rarity.EPIC: -0.1}},
         {"chance_golden": 1.5},
+        {"chance_golden": -0.1},
+        {"duree_recharge": timedelta(hours=-1)},
         {"stock_depart": 60},
         {"stock_depart": -1},
         {"duree_recharge": timedelta(0)},
@@ -109,12 +112,102 @@ def test_un_stock_vide_se_recharge() -> None:
     assert recharger(Stock(0, T0), T0 + HEURE) == Stock(1, T0 + HEURE)
 
 
+def test_pile_une_heure_donne_une_recharge() -> None:
+    # Borne exacte : à 1 h tout juste, le booster est gagné (pas une seconde plus tard).
+    assert recharger(Stock(10, T0), T0 + HEURE) == Stock(11, T0 + HEURE)
+
+
+def test_une_heure_moins_une_seconde_ne_recharge_rien() -> None:
+    stock = Stock(10, T0)
+    assert recharger(stock, T0 + HEURE - timedelta(seconds=1)) == stock
+
+
+def test_une_heure_cinquante_neuf_donne_une_seule_recharge() -> None:
+    assert recharger(Stock(10, T0), T0 + timedelta(hours=1, minutes=59)) == Stock(11, T0 + HEURE)
+
+
+def test_un_booster_avant_le_plafond_garde_le_temps_entame() -> None:
+    # 47 + 1 h 30 → 48 : le plafond est atteint, le compteur repart de maintenant.
+    maintenant = T0 + timedelta(hours=1, minutes=30)
+    assert recharger(Stock(47, T0), maintenant) == Stock(48, maintenant)
+
+
+def test_un_stock_au_dessus_du_plafond_n_est_pas_reduit() -> None:
+    # Au-dessus de 48 (futur stock bonus, correction de l'admin) : la recharge n'ajoute rien,
+    # mais ne retire rien non plus.
+    maintenant = T0 + 10 * HEURE
+    assert recharger(Stock(60, T0), maintenant) == Stock(60, maintenant)
+    assert prochaine_recharge(Stock(60, maintenant)) is None
+
+
 def test_recharger_suit_les_regles_passees_en_argument() -> None:
     regles = dataclasses.replace(
         REGLES, stock_depart=2, stock_max=5, duree_recharge=timedelta(minutes=30)
     )
     assert recharger(Stock(1, T0), T0 + HEURE, regles) == Stock(3, T0 + HEURE)
     assert recharger(Stock(1, T0), T0 + 10 * HEURE, regles) == Stock(5, T0 + 10 * HEURE)
+
+
+# --- Propriétés, vérifiées sur des milliers de cas ------------------------------------------
+# Plutôt que quelques exemples choisis à la main, on vérifie des règles qui doivent TOUJOURS
+# être vraies, sur beaucoup de situations tirées au hasard (graine fixe : même tirage à chaque
+# lancement, un échec se reproduit donc à l'identique).
+
+
+def _situations(nombre: int) -> list[tuple[Stock, datetime, datetime]]:
+    """`nombre` triplets (stock, t1, t2) avec t1 <= t2, durées de 0 à 4 jours à la minute."""
+    rng = random.Random(1234)
+    situations = []
+    for _ in range(nombre):
+        stock = Stock(rng.randint(0, REGLES.stock_max), T0)
+        t1 = T0 + timedelta(minutes=rng.randint(0, 4 * 24 * 60))
+        t2 = t1 + timedelta(minutes=rng.randint(0, 4 * 24 * 60))
+        situations.append((stock, t1, t2))
+    return situations
+
+
+SITUATIONS = _situations(5000)
+
+
+def test_le_stock_ne_baisse_jamais_et_ne_depasse_jamais_le_plafond() -> None:
+    for stock, t1, _ in SITUATIONS:
+        apres = recharger(stock, t1)
+        assert stock.nombre <= apres.nombre <= REGLES.stock_max, (stock, t1)
+
+
+def test_depuis_n_est_jamais_apres_maintenant_ni_avant_l_ancien() -> None:
+    for stock, t1, _ in SITUATIONS:
+        apres = recharger(stock, t1)
+        assert stock.depuis <= apres.depuis <= t1, (stock, t1)
+
+
+def test_la_prochaine_recharge_est_dans_moins_d_une_heure() -> None:
+    for stock, t1, _ in SITUATIONS:
+        apres = recharger(stock, t1)
+        prochaine = prochaine_recharge(apres)
+        if prochaine is not None:
+            assert t1 < prochaine <= t1 + REGLES.duree_recharge, (stock, t1)
+
+
+def test_recalculer_en_deux_fois_donne_le_meme_resultat_qu_en_une() -> None:
+    # La propriété la plus importante : le stock est enregistré à chaque ouverture, donc
+    # recalculé en plusieurs fois. Si le résultat dépendait du moment des calculs
+    # intermédiaires, ouvrir un booster au mauvais moment ferait gagner ou perdre une recharge.
+    for stock, t1, t2 in SITUATIONS:
+        en_deux_fois = recharger(recharger(stock, t1), t2)
+        en_une_fois = recharger(stock, t2)
+        assert en_deux_fois.nombre == en_une_fois.nombre, (stock, t1, t2)
+        assert prochaine_recharge(en_deux_fois) == prochaine_recharge(en_une_fois), (
+            stock,
+            t1,
+            t2,
+        )
+
+
+def test_recalculer_au_meme_instant_ne_change_rien() -> None:
+    for stock, t1, _ in SITUATIONS:
+        une_fois = recharger(stock, t1)
+        assert recharger(une_fois, t1) == une_fois, (stock, t1)
 
 
 # --- prochaine_recharge ---------------------------------------------------------------------
