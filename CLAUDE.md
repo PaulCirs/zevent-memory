@@ -73,5 +73,9 @@ Image de prod du front (nginx), depuis la racine : `docker build -t zevent-memor
 - **Config : l'environnement passe avant `.env`**, qui n'est lu que pour les variables absentes.
   Dans un test, supprimer une variable (`monkeypatch.delenv`) la fait relire dans le `.env`
   local : la fixer avec `monkeypatch.setenv`, puis `get_settings.cache_clear()`.
+- **Pile de prod (`deploy/compose.yaml`) : projet Compose `zevent-memory-prod`**, distinct de
+  celui de dev (`zevent-memory`). Ne jamais lui retirer son `name:` : sur le poste, un
+  `down -v` de test effacerait le volume de la base de dev. Sa config est `deploy/.env`
+  (modèle `deploy/.env.example`).
 - `.env` n'est jamais versionné ; le modèle est `.env.example`. En CI, la config passe par les
   variables d'environnement du workflow.

@@ -1,0 +1,84 @@
+# Pile de PROD : nginx (front) + API + PostgreSQL. Tourne sur le VPS, et sur le poste pour
+# la vérifier avant un déploiement. (En dev, seul PostgreSQL tourne en Docker : compose.yaml
+# à la racine.)
+#
+# Les images ne sont pas construites ici : elles viennent de GHCR, construites par la CI
+# (4.4) et étiquetées par commit. La config vient de deploy/.env (modèle : .env.example).
+#
+#   docker compose -f deploy/compose.yaml up -d                                   # démarre
+#   docker compose -f deploy/compose.yaml run --rm api alembic upgrade head       # migrations
+#   docker compose -f deploy/compose.yaml run --rm api python -m app.import_cards # cartes
+#   docker compose -f deploy/compose.yaml logs -f api                             # logs
+#
+# Ces étapes seront enchaînées par deploy/deploy.sh (4.6).
+
+# Nom du projet, fixé : sinon Compose prendrait le nom du dossier, et sur le poste la pile
+# de prod et la base de dev partageraient le même nom de projet et de volume. Un
+# `down -v` de test effacerait alors la base de dev.
+name: zevent-memory-prod
+
+# Réglages communs aux trois services (ancre YAML, réutilisée avec <<: *commun).
+# restart : redémarre après un plantage ou un redémarrage du serveur, sauf si on l'a arrêté
+# exprès.
+x-commun: &commun
+  restart: unless-stopped
+  # Logs limités à 3 fichiers de 10 Mo par conteneur : sans ça, ils grossissent jusqu'à
+  # remplir le disque du VPS (qui n'est pas qu'à nous).
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '3'
+
+services:
+  db:
+    <<: *commun
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?à définir dans deploy/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?à définir dans deploy/.env}
+      POSTGRES_DB: ${POSTGRES_DB:?à définir dans deploy/.env}
+    # Pas de `ports` : la base n'est joignable que par les autres conteneurs de la pile,
+    # jamais depuis Internet.
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    <<: *commun
+    image: ghcr.io/paulcirs/zevent-memory-api:${ZEVENT_VERSION:?à définir dans deploy/.env}
+    environment:
+      # « db » : le nom du service ci-dessus, que le DNS de Docker traduit en adresse.
+      # Le mot de passe est mis tel quel dans une URL : il ne doit contenir que des lettres
+      # et des chiffres (voir .env.example).
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # Vrai par défaut (cookie réservé au HTTPS). Seul un test sur le poste, en HTTP, le
+      # met à false.
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    depends_on:
+      # Attend que PostgreSQL accepte les connexions, pas seulement que son conteneur existe.
+      db:
+        condition: service_healthy
+
+  front:
+    <<: *commun
+    image: ghcr.io/paulcirs/zevent-memory-front:${ZEVENT_VERSION:?à définir dans deploy/.env}
+    # nginx retrouve l'API par son nom (« api ») : ce nom de service ne doit pas changer.
+    ports:
+      # 127.0.0.1 par défaut : joignable seulement depuis le serveur lui-même (un reverse
+      # proxy devant nous). Le port exact se décide à la mise en ligne (4.6).
+      - ${FRONT_PORT:-127.0.0.1:8080}:8080
+    volumes:
+      # Images des cartes, copiées à la main sur le serveur (jamais dans Git ni dans
+      # l'image). :ro = lecture seule : nginx ne peut pas les modifier.
+      - ${CARDS_IMAGES_DIR:?à définir dans deploy/.env}/large:/srv/images/large:ro
+      - ${CARDS_IMAGES_DIR:?à définir dans deploy/.env}/thumb:/srv/images/thumb:ro
+
+volumes:
+  # Les données de la base : survivent à `down` et aux mises à jour des images. Seul
+  # `down -v` les supprime.
+  db-data:
