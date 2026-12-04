@@ -1,0 +1,91 @@
+# Dependabot : un robot de GitHub qui ouvre des PR quand une dépendance a une nouvelle
+# version. Elles passent par la CI comme les autres : on merge si elle est verte.
+#
+# Ce fichier règle les mises à jour de VERSION (régulières). Les mises à jour de SÉCURITÉ
+# (faille connue) s'activent dans les réglages du repo et suivent ces mêmes règles.
+#
+# Pour toutes les sources :
+#   - une fois par semaine, le lundi, pour ne pas être noyé de PR ;
+#   - mineures et correctifs regroupés en une seule PR par source (un groupe) ; une version
+#     majeure (qui peut casser quelque chose) arrive seule, pour être relue à part ;
+#   - préfixe Conventional Commits sur le titre des PR (le squash merge le reprend).
+
+version: 2
+
+updates:
+  # Dépendances Python du backend (pyproject.toml + uv.lock).
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      python:
+        update-types: [minor, patch]
+
+  # Dépendances npm du frontend (package.json + package-lock.json).
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      npm:
+        update-types: [minor, patch]
+    ignore:
+      # TypeScript reste en ~6.0 : typescript-eslint ne supporte pas encore la suite (voir
+      # CLAUDE.md). À retirer quand il la supportera.
+      - dependency-name: typescript
+        update-types:
+          ['version-update:semver-major', 'version-update:semver-minor']
+
+  # Actions utilisées par la CI (actions/checkout, docker/build-push-action…).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: 'ci'
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+  # Images de base des Dockerfile (python, node, nginx, uv).
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      docker:
+        update-types: [minor, patch]
+    ignore:
+      # Node 24 est la version du projet (LTS). Changer de version majeure est une décision,
+      # pas une mise à jour automatique.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+
+  # Image PostgreSQL des deux fichiers Compose (dev et prod).
+  - package-ecosystem: docker-compose
+    directories: [/, /deploy]
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      compose:
+        update-types: [minor, patch]
+    ignore:
+      # JAMAIS de version majeure automatique pour PostgreSQL : les fichiers de données
+      # d'une version majeure ne sont pas lisibles par la suivante. Il faut une migration
+      # (dump puis restauration), faite à la main.
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
