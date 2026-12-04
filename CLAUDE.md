@@ -38,6 +38,10 @@ Image de prod du front (nginx), depuis la racine : `docker build -t zevent-memor
 La CI (job `docker`) construit ces deux images à chaque PR et ne les publie sur GHCR que sur
 `main`, sous `ghcr.io/paulcirs/zevent-memory-{api,front}:<hash complet du commit>`.
 
+Sauvegardes de la base de prod (pile `deploy/compose.yaml` démarrée) : `deploy/backup.sh`
+(pg_dump + rotation 7 quotidiennes / 4 hebdomadaires / 6 mensuelles dans `$BACKUP_DIR`) et
+`deploy/restore.sh <fichier.dump>` (remplace la base, après une sauvegarde de sécurité).
+
 ## Conventions
 
 - Code, commentaires, noms de tests, messages de commit et docs : **en français**.
