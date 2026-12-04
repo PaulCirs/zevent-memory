@@ -110,10 +110,13 @@ jobs:
   # les publie sur GHCR seulement sur main. Étiquette = hash complet du commit : c'est la
   # valeur de ZEVENT_VERSION dans deploy/.env.
   docker:
+    # Une matrice : le même job tourne une fois par image, en parallèle. Sans ce nom, GitHub
+    # mettrait toutes les valeurs de la ligne dans celui du check
+    # (« docker (api, ., backend/Dockerfile) »). Ces noms sont des checks obligatoires de
+    # main : les changer impose de mettre à jour la règle de protection.
+    name: docker (${{ matrix.image }})
     runs-on: ubuntu-latest
 
-    # Une matrice : le même job tourne une fois par image, en parallèle. Les checks
-    # s'appellent donc « docker (api) » et « docker (front) ».
     strategy:
       # Si une image échoue, on veut quand même savoir si l'autre se construit.
       fail-fast: false
