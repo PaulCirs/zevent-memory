@@ -8,15 +8,19 @@
 # Deux étapes (multi-stage) : « build » installe les dépendances avec uv, l'image finale ne
 # reçoit que le résultat. uv et son cache ne partent donc pas en prod.
 
-# Même base pour les deux étapes : le .venv pointe vers /usr/local/bin/python3, qui doit
-# exister à l'identique dans l'image finale.
-ARG PYTHON_IMAGE=python:3.14-slim
+# Les images de base sont écrites en toutes lettres dans des lignes FROM (pas de variable
+# ARG, pas de COPY --from=<image>) : Dependabot ne surveille que les FROM explicites.
+
+# uv, déclaré comme une étape à part pour que Dependabot le voie. Rien n'y est construit :
+# on y prend juste le binaire uv (version figée).
+FROM ghcr.io/astral-sh/uv:0.13.10 AS uv
 
 # --- Étape 1 : installation des dépendances ---------------------------------------------
-FROM ${PYTHON_IMAGE} AS build
+# Même image Python que l'étape finale : le .venv pointe vers /usr/local/bin/python3, qui
+# doit exister à l'identique. Dependabot met à jour les deux FROM dans la même PR.
+FROM python:3.14-slim AS build
 
-# uv est copié depuis son image officielle, version figée (la même qu'en local et en CI).
-COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
+COPY --from=uv /uv /usr/local/bin/uv
 
 # COMPILE_BYTECODE : précompile les .py (démarrage plus rapide, rien à écrire au lancement).
 # LINK_MODE=copy : copie les paquets au lieu de liens vers le cache (absent de l'image finale).
@@ -42,7 +46,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev
 
 # --- Étape 2 : image finale -------------------------------------------------------------
-FROM ${PYTHON_IMAGE}
+FROM python:3.14-slim
 
 # Utilisateur sans droits : si une faille permet d'exécuter du code dans le conteneur,
 # l'attaquant n'y est pas root.
