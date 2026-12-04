@@ -23,7 +23,7 @@ RUN npm run build
 # --- Étape 2 : image finale ---------------------------------------------------------------
 # nginx-unprivileged : nginx officiel, mais lancé sans droits root (écoute donc sur le port
 # 8080 : les ports sous 1024 sont réservés à root).
-FROM nginxinc/nginx-unprivileged:1.30-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 
 # Demande à l'image de lire le DNS du conteneur (celui de Docker) et de le mettre dans
 # ${NGINX_LOCAL_RESOLVERS}, utilisé par la directive resolver de nginx.conf.template.
