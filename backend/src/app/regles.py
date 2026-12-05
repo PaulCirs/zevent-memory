@@ -1,4 +1,4 @@
-"""Règles du jeu : taux de tirage, golden, recharge des boosters.
+"""Règles du jeu : types de booster et taux de tirage, recharge des boosters.
 
 Toutes les valeurs réglables sont ici, et nulle part ailleurs dans le code (le doc de
 conception, section Règles du jeu). Changer un taux = modifier ce fichier, puis déployer.
@@ -13,7 +13,46 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import NamedTuple
 
-from app.models import Rarity
+from app.models import BoosterType, Rarity
+
+# Nombre de cartes dans un booster. Aussi garanti par la base : CHECK sur
+# card_copies.position (1 à 5) dans models.py.
+TAILLE_BOOSTER = 5
+
+# Taux de rareté d'un emplacement : rareté → probabilité (la somme fait 1).
+Taux = Mapping[Rarity, float]
+
+
+def verifier_taux(nom: str, taux: Taux) -> None:
+    if not taux:
+        raise ValueError(f"{nom} : aucun taux")
+    if any(t <= 0 for t in taux.values()):
+        raise ValueError(f"{nom} : chaque taux doit être positif")
+    # isclose : en virgule flottante, 0.74 + 0.05 + 0.20 + 0.01 ne fait pas exactement 1.0.
+    if not math.isclose(sum(taux.values()), 1.0):
+        raise ValueError(f"{nom} : la somme des taux doit faire 1 (100 %)")
+
+
+@dataclass(frozen=True)
+class TypeBooster:
+    """Un type de booster, décrit emplacement par emplacement (le doc, « Boosters spéciaux »).
+
+    Le code de tirage est le même pour tous les types : ajouter un booster spécial, c'est
+    ajouter une entrée dans REGLES.types_booster (et une valeur à BoosterType).
+    """
+
+    # Chance qu'un booster ouvert soit de ce type (0,002 = 0,2 %).
+    chance: float
+    # Taux de rareté de chaque carte, dans l'ordre de révélation.
+    emplacements: tuple[Taux, ...]
+
+    def __post_init__(self) -> None:
+        if not 0 < self.chance <= 1:
+            raise ValueError("chance doit être entre 0 (exclu) et 1")
+        if len(self.emplacements) != TAILLE_BOOSTER:
+            raise ValueError(f"un booster a {TAILLE_BOOSTER} emplacements")
+        for numero, taux in enumerate(self.emplacements, start=1):
+            verifier_taux(f"emplacement {numero}", taux)
 
 
 @dataclass(frozen=True)
@@ -28,49 +67,50 @@ class Regles:
     stock_max: int
     # Un booster de plus toutes les `duree_recharge`.
     duree_recharge: timedelta
-    # Rareté de la 5e carte d'un booster normal (et de la 4e d'un golden). Les 4 premières
-    # cartes d'un booster normal sont toujours des Classiques.
-    taux_cinquieme_carte: Mapping[Rarity, float]
-    # Chance qu'un booster soit golden (0,002 = 0,2 %).
-    chance_golden: float
-    # Rareté de la 5e carte d'un golden.
-    taux_cinquieme_carte_golden: Mapping[Rarity, float]
+    # Les types de booster que l'ouverture peut tirer. La somme des chances fait 1.
+    types_booster: Mapping[BoosterType, TypeBooster]
 
     def __post_init__(self) -> None:
         # Vérifié au chargement du module : une faute de frappe dans un taux empêche l'appli
         # de démarrer, au lieu de fausser les tirages sans que personne ne le voie.
-        for nom, taux in (
-            ("taux_cinquieme_carte", self.taux_cinquieme_carte),
-            ("taux_cinquieme_carte_golden", self.taux_cinquieme_carte_golden),
-        ):
-            if any(t <= 0 for t in taux.values()):
-                raise ValueError(f"{nom} : chaque taux doit être positif")
-            # isclose : en virgule flottante, 0.74 + 0.05 + 0.20 + 0.01 ne fait pas
-            # exactement 1.0.
-            if not math.isclose(sum(taux.values()), 1.0):
-                raise ValueError(f"{nom} : la somme des taux doit faire 1 (100 %)")
-        if not 0 <= self.chance_golden <= 1:
-            raise ValueError("chance_golden doit être entre 0 et 1")
+        # (Les taux de chaque emplacement sont vérifiés par TypeBooster.)
+        if not self.types_booster:
+            raise ValueError("types_booster : il faut au moins un type")
+        if not math.isclose(sum(t.chance for t in self.types_booster.values()), 1.0):
+            raise ValueError("types_booster : la somme des chances doit faire 1 (100 %)")
         if not 0 <= self.stock_depart <= self.stock_max:
             raise ValueError("stock_depart doit être entre 0 et stock_max")
         if self.duree_recharge <= timedelta(0):
             raise ValueError("duree_recharge doit être positive")
 
 
+# Les taux, nommés une fois pour que REGLES se lise comme la règle du doc.
+CLASSIQUE: Taux = {Rarity.COMMON: 1.0}
+# 5e carte d'un booster normal, et 4e d'un golden.
+CINQUIEME_CARTE: Taux = {
+    Rarity.COMMON: 0.74,
+    Rarity.SPE: 0.05,
+    Rarity.RARE: 0.20,
+    Rarity.EPIC: 0.01,
+}
+# 5e carte d'un golden : jamais de Spé.
+CINQUIEME_CARTE_GOLDEN: Taux = {Rarity.RARE: 0.85, Rarity.EPIC: 0.15}
+
+CHANCE_GOLDEN = 0.002
+
 REGLES = Regles(
     stock_depart=24,
     stock_max=48,
     duree_recharge=timedelta(hours=1),
-    taux_cinquieme_carte={
-        Rarity.COMMON: 0.74,
-        Rarity.SPE: 0.05,
-        Rarity.RARE: 0.20,
-        Rarity.EPIC: 0.01,
-    },
-    chance_golden=0.002,
-    taux_cinquieme_carte_golden={
-        Rarity.RARE: 0.85,
-        Rarity.EPIC: 0.15,
+    types_booster={
+        BoosterType.NORMAL: TypeBooster(
+            chance=1 - CHANCE_GOLDEN,
+            emplacements=(CLASSIQUE, CLASSIQUE, CLASSIQUE, CLASSIQUE, CINQUIEME_CARTE),
+        ),
+        BoosterType.GOLDEN: TypeBooster(
+            chance=CHANCE_GOLDEN,
+            emplacements=(CLASSIQUE, CLASSIQUE, CLASSIQUE, CINQUIEME_CARTE, CINQUIEME_CARTE_GOLDEN),
+        ),
     },
 )
 
