@@ -70,7 +70,9 @@ redémarrage). Revenir en arrière = relancer avec la version précédente.
 - **Les tests ne touchent jamais la base de dev** : `tests/conftest.py` bascule sur
   `<base>_test`, la recrée et la migre à chaque lancement ; chaque test tourne dans une transaction
   annulée. Utiliser les fixtures existantes (`session`, `client`…) plutôt qu'ouvrir sa propre
-  connexion.
+  connexion. Seule exception : les tests de concurrence (un verrou ne bloque qu'une AUTRE
+  transaction) commitent pour de bon, puis suppriment leurs données (fixture `base_commitee`
+  de `tests/test_routes_ouverture.py`).
 - **Images des cartes hors Git** (contenu protégé) : `data/cards/large/` et `thumb/` sont ignorés,
   et un hook pre-commit refuse tout ajout forcé. `cards.json`, lui, est versionné et n'est pas
   reformaté (exclu de pre-commit).

@@ -98,6 +98,10 @@ CINQUIEME_CARTE_GOLDEN: Taux = {Rarity.RARE: 0.85, Rarity.EPIC: 0.15}
 
 CHANCE_GOLDEN = 0.002
 
+# Le premier joueur à tirer une carte de cette rareté l'obtient en variante unique (une seule
+# au monde par carte). La garantie vient de la base : index unique partiel dans models.py.
+RARETE_UNIQUE = Rarity.EPIC
+
 REGLES = Regles(
     stock_depart=24,
     stock_max=48,
