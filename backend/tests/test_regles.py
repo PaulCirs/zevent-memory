@@ -1,4 +1,4 @@
-"""Tests des règles du jeu et du calcul de la recharge (app.regles).
+"""Tests des règles du jeu (types de booster, taux) et du calcul de la recharge (app.regles).
 
 Fonctions pures : pas de base, pas d'horloge. Les dates sont fixées à la main.
 """
@@ -9,8 +9,15 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.models import Rarity
-from app.regles import REGLES, Stock, prochaine_recharge, recharger
+from app.models import BoosterType, Rarity
+from app.regles import (
+    REGLES,
+    TAILLE_BOOSTER,
+    Stock,
+    TypeBooster,
+    prochaine_recharge,
+    recharger,
+)
 
 # Un instant quelconque, fixe : les tests ne dépendent pas de l'heure à laquelle ils tournent.
 T0 = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
@@ -24,31 +31,52 @@ def test_les_regles_sont_celles_du_doc_de_conception() -> None:
     assert REGLES.stock_depart == 24
     assert REGLES.stock_max == 48
     assert REGLES.duree_recharge == HEURE
-    assert REGLES.taux_cinquieme_carte == {
-        Rarity.COMMON: 0.74,
-        Rarity.SPE: 0.05,
-        Rarity.RARE: 0.20,
-        Rarity.EPIC: 0.01,
-    }
-    assert REGLES.chance_golden == 0.002
-    assert REGLES.taux_cinquieme_carte_golden == {Rarity.RARE: 0.85, Rarity.EPIC: 0.15}
+    cinquieme = {Rarity.COMMON: 0.74, Rarity.SPE: 0.05, Rarity.RARE: 0.20, Rarity.EPIC: 0.01}
+    classique = {Rarity.COMMON: 1.0}
+    normal = REGLES.types_booster[BoosterType.NORMAL]
+    golden = REGLES.types_booster[BoosterType.GOLDEN]
+    assert set(REGLES.types_booster) == {BoosterType.NORMAL, BoosterType.GOLDEN}
+    assert golden.chance == 0.002
+    assert normal.chance == pytest.approx(0.998)
+    # Normal : cartes 1 à 4 classiques, 5e selon les taux.
+    assert normal.emplacements == (classique, classique, classique, classique, cinquieme)
+    # Golden : cartes 1 à 3 classiques, 4e comme la 5e d'un normal, 5e : 85 % rare, 15 % épique.
+    assert golden.emplacements == (
+        classique,
+        classique,
+        classique,
+        cinquieme,
+        {Rarity.RARE: 0.85, Rarity.EPIC: 0.15},
+    )
+
+
+def test_tous_les_types_de_la_base_ont_des_regles() -> None:
+    # Un type ajouté à BoosterType (et à la contrainte CHECK) sans règles ne serait jamais
+    # tiré : on le verrait seulement en se demandant pourquoi.
+    assert set(REGLES.types_booster) == set(BoosterType)
+
+
+# Emplacements valides, pour construire des variantes de types dans les tests ci-dessous.
+CINQ_CLASSIQUES = ({Rarity.COMMON: 1.0},) * TAILLE_BOOSTER
 
 
 @pytest.mark.parametrize(
     "changement",
     [
-        # Somme qui ne fait pas 100 %.
-        {"taux_cinquieme_carte": {Rarity.COMMON: 0.74, Rarity.RARE: 0.20}},
-        {"taux_cinquieme_carte_golden": {Rarity.RARE: 0.85, Rarity.EPIC: 0.25}},
-        # Taux nul ou négatif (même si la somme fait 100 %).
-        {"taux_cinquieme_carte_golden": {Rarity.RARE: 1.0, Rarity.EPIC: 0.0}},
-        {"taux_cinquieme_carte_golden": {Rarity.RARE: 1.1, Rarity.EPIC: -0.1}},
-        {"chance_golden": 1.5},
-        {"chance_golden": -0.1},
         {"duree_recharge": timedelta(hours=-1)},
+        {"duree_recharge": timedelta(0)},
         {"stock_depart": 60},
         {"stock_depart": -1},
-        {"duree_recharge": timedelta(0)},
+        # Aucun type de booster.
+        {"types_booster": {}},
+        # Somme des chances qui ne fait pas 100 %.
+        {"types_booster": {BoosterType.NORMAL: TypeBooster(0.5, CINQ_CLASSIQUES)}},
+        {
+            "types_booster": {
+                BoosterType.NORMAL: TypeBooster(0.9, CINQ_CLASSIQUES),
+                BoosterType.GOLDEN: TypeBooster(0.2, CINQ_CLASSIQUES),
+            }
+        },
     ],
 )
 def test_des_regles_incoherentes_sont_refusees(changement: dict[str, object]) -> None:
@@ -56,6 +84,45 @@ def test_des_regles_incoherentes_sont_refusees(changement: dict[str, object]) ->
     # vérifie la copie comme il a vérifié l'original.
     with pytest.raises(ValueError):
         dataclasses.replace(REGLES, **changement)  # type: ignore[arg-type]
+
+
+def test_un_seul_type_a_100_pour_cent_est_accepte() -> None:
+    # La borne haute de `chance` (1) est permise : les tests de tirage s'en servent pour
+    # forcer un golden.
+    regles = dataclasses.replace(
+        REGLES, types_booster={BoosterType.GOLDEN: TypeBooster(1.0, CINQ_CLASSIQUES)}
+    )
+    assert regles.types_booster[BoosterType.GOLDEN].chance == 1.0
+
+
+@pytest.mark.parametrize(
+    ("chance", "emplacements"),
+    [
+        # Chance hors de ]0, 1].
+        (0.0, CINQ_CLASSIQUES),
+        (-0.1, CINQ_CLASSIQUES),
+        (1.5, CINQ_CLASSIQUES),
+        # Pas exactement 5 emplacements.
+        (1.0, CINQ_CLASSIQUES[:4]),
+        (1.0, (*CINQ_CLASSIQUES, {Rarity.COMMON: 1.0})),
+        (1.0, ()),
+        # Un emplacement sans taux.
+        (1.0, (*CINQ_CLASSIQUES[:4], {})),
+        # Somme des taux d'un emplacement qui ne fait pas 100 %.
+        (1.0, (*CINQ_CLASSIQUES[:4], {Rarity.COMMON: 0.74, Rarity.RARE: 0.20})),
+        (1.0, (*CINQ_CLASSIQUES[:4], {Rarity.RARE: 0.85, Rarity.EPIC: 0.25})),
+        # Taux nul ou négatif, même si la somme fait 100 %.
+        (1.0, (*CINQ_CLASSIQUES[:4], {Rarity.RARE: 1.0, Rarity.EPIC: 0.0})),
+        (1.0, (*CINQ_CLASSIQUES[:4], {Rarity.RARE: 1.1, Rarity.EPIC: -0.1})),
+        # Le problème peut être sur n'importe quel emplacement, pas seulement le dernier.
+        (1.0, ({Rarity.COMMON: 0.5}, *CINQ_CLASSIQUES[1:])),
+    ],
+)
+def test_un_type_de_booster_incoherent_est_refuse(
+    chance: float, emplacements: tuple[dict[Rarity, float], ...]
+) -> None:
+    with pytest.raises(ValueError):
+        TypeBooster(chance, emplacements)
 
 
 def test_les_regles_ne_se_modifient_pas() -> None:
