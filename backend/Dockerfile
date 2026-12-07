@@ -13,12 +13,12 @@
 
 # uv, déclaré comme une étape à part pour que Dependabot le voie. Rien n'y est construit :
 # on y prend juste le binaire uv (version figée).
-FROM ghcr.io/astral-sh/uv:0.13.10 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
 
 # --- Étape 1 : installation des dépendances ---------------------------------------------
 # Même image Python que l'étape finale : le .venv pointe vers /usr/local/bin/python3, qui
 # doit exister à l'identique. Dependabot met à jour les deux FROM dans la même PR.
-FROM python:3.14-slim AS build
+FROM python:3.15-slim AS build
 
 COPY --from=uv /uv /usr/local/bin/uv
 
@@ -46,7 +46,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev
 
 # --- Étape 2 : image finale -------------------------------------------------------------
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 # Utilisateur sans droits : si une faille permet d'exécuter du code dans le conteneur,
 # l'attaquant n'y est pas root.
