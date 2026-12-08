@@ -1,6 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
+// Police Inter, servie par notre site (fichiers copiés au build), pas par Google Fonts :
+// aucune requête vers un site tiers, et elle marche hors ligne en dev.
+import '@fontsource-variable/inter'
 import './index.css'
 import App from './App.tsx'
 

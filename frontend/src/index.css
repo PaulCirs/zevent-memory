@@ -1,4 +1,85 @@
-/* Styles provisoires : le style du site sera décidé pendant le développement. */
-:root {
-  font-family: system-ui, sans-serif;
+@import 'tailwindcss';
+
+/* Nos valeurs : univers ZEvent, noir teinté de vert et une gamme de verts, du plus profond
+   (émeraude) au plus vif (citron), pour les dégradés. Chaque --color-xxx crée les classes
+   bg-xxx, text-xxx, border-xxx, from-xxx, to-xxx… (ex. --color-discret → text-discret), et
+   reste utilisable en CSS classique avec var(--color-xxx).
+   Les noms disent le RÔLE de la couleur ou sa place dans la gamme, jamais une valeur : pour
+   changer l'ambiance du site, on ne touche qu'ici. Contrastes vérifiés (WCAG) : textes
+   ≥ 4,5:1 sur le fond, la surface et le calme ; contour ≥ 3:1. */
+@theme {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+
+  /* Fonds, du plus sombre au plus clair. */
+  --color-fond: #060b08; /* fond des pages, presque noir */
+  --color-surface: #0e1912; /* barre du haut, cartes posées sur le fond */
+  --color-calme: #16301f; /* vert foncé : survol, onglet actif */
+  --color-trait: #20412d; /* bordures décoratives (séparations) */
+  --color-contour: #4f8566; /* bordure d'un champ de saisie : doit se voir (3:1) */
+
+  /* Textes. */
+  --color-encre: #eaf6ee; /* texte principal (18:1 sur le fond) */
+  --color-discret: #a1c4ae; /* texte secondaire (10:1 sur le fond) */
+  --color-erreur: #ff7b72; /* messages d'erreur (7:1 sur la surface) */
+
+  /* La gamme des verts, du plus profond au plus vif. */
+  --color-emeraude: #10b981; /* vert profond : lueurs du fond, début des dégradés */
+  --color-accent: #3ddc84; /* le vert principal : boutons, focus */
+  --color-clair: #7cf0a8; /* vert clair : liens, onglet actif, icônes */
+  --color-menthe: #b4f8d0; /* presque blanc : survol des liens */
+  --color-citron: #c6f36b; /* vert-jaune : fin des dégradés, touche de lumière */
+  --color-sur-accent: #060b08; /* texte posé sur un vert (le blanc y serait illisible) */
+}
+
+/* Nos propres classes, utilisables comme celles de Tailwind (et avec hover:, md:…). */
+
+/* Fond en dégradé des boutons principaux : du vert principal au vert-citron. */
+@utility degrade-accent {
+  background-image: linear-gradient(
+    135deg,
+    var(--color-accent),
+    var(--color-citron)
+  );
+}
+
+/* Texte en dégradé (logo, chiffres mis en avant). Le dégradé est peint en fond, puis
+   découpé à la forme des lettres (background-clip: text) ; le texte lui-même est rendu
+   transparent pour laisser voir ce fond. */
+@utility texte-degrade {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-accent),
+    var(--color-clair),
+    var(--color-citron)
+  );
+  background-clip: text;
+  color: transparent;
+}
+
+/* Styles de base de toutes les pages. @apply = utiliser des classes Tailwind dans du CSS. */
+@layer base {
+  /* color-scheme : prévient le navigateur que le site est sombre. Les éléments qu'il
+     dessine lui-même (barres de défilement, champs remplis automatiquement…) suivent. */
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply min-h-screen bg-fond text-encre antialiased;
+    /* Deux lueurs vertes très diffuses sur le fond noir : émeraude en haut, citron en bas
+       à droite. color-mix dose la couleur (18 % de vert, le reste transparent).
+       fixed : les lueurs restent en place quand on fait défiler la page. */
+    background-image:
+      radial-gradient(
+        ellipse 80% 45% at 50% -5%,
+        color-mix(in oklab, var(--color-emeraude) 18%, transparent),
+        transparent
+      ),
+      radial-gradient(
+        ellipse 50% 40% at 100% 100%,
+        color-mix(in oklab, var(--color-citron) 7%, transparent),
+        transparent
+      );
+    background-attachment: fixed;
+  }
 }
