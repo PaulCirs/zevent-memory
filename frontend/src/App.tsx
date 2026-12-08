@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import Accueil from './Accueil'
 import { moi, type Joueur } from './api'
+import MiseEnPage from './MiseEnPage'
 import PageConnexion from './PageConnexion'
 
 // undefined : on ne sait pas encore (GET /api/moi en cours) ; null : personne n'est
@@ -23,10 +24,14 @@ export default function App() {
   }, [])
 
   if (serveurInjoignable) {
-    return <p role="alert">Serveur injoignable, réessaie dans un instant.</p>
+    return (
+      <p role="alert" className="p-8">
+        Serveur injoignable, réessaie dans un instant.
+      </p>
+    )
   }
   if (joueur === undefined) {
-    return <p>Chargement…</p>
+    return <p className="p-8 text-discret">Chargement…</p>
   }
 
   // <Navigate> redirige : on ne voit la page de connexion que déconnecté, et
@@ -59,13 +64,14 @@ export default function App() {
           />,
         )}
       />
+      {/* Route « de mise en page » : pas d'adresse à elle, elle entoure les pages d'un
+          joueur connecté (barre du haut + la page, affichée dans son <Outlet>). */}
       <Route
-        path="/"
         element={
           joueur === null ? (
             <Navigate to="/connexion" replace />
           ) : (
-            <Accueil
+            <MiseEnPage
               joueur={joueur}
               onDeconnecte={() => {
                 setJoueur(null)
@@ -73,7 +79,9 @@ export default function App() {
             />
           )
         }
-      />
+      >
+        <Route path="/" element={<Accueil />} />
+      </Route>
       {/* Toute autre adresse : retour à l'accueil (qui renvoie vers /connexion au besoin). */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
