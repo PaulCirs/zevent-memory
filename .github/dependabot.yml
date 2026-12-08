@@ -71,6 +71,16 @@ updates:
       # pas une mise à jour automatique.
       - dependency-name: node
         update-types: ['version-update:semver-major']
+      # Python ne suit pas le versionnage sémantique : chaque version « mineure » (3.14 →
+      # 3.15) retire des fonctions et change des comportements. Dependabot la classerait
+      # en mineure et la glisserait dans le groupe. Et la CI ne la testerait pas : les
+      # tests tournent dans la version de .python-version, le Dockerfile ne sert qu'à
+      # l'image de prod. On la change donc à la main, partout à la fois (.python-version,
+      # requires-python de pyproject.toml, Dockerfile). Les correctifs (3.14.x) arrivent
+      # seuls : l'étiquette 3.14-slim désigne toujours le dernier, à chaque construction.
+      - dependency-name: python
+        update-types:
+          ['version-update:semver-major', 'version-update:semver-minor']
 
   # Image PostgreSQL des deux fichiers Compose (dev et prod).
   - package-ecosystem: docker-compose
