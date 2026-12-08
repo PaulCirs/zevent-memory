@@ -4,7 +4,7 @@ import { deconnexion, ErreurApi, type Stock } from './api'
 import { formaterDuree, useMaintenant } from './temps'
 
 type Props = {
-  stock: Stock | null
+  stock: Stock | null | undefined
   onDeconnecte: () => void
 }
 
@@ -113,7 +113,7 @@ export default function BarreDuHaut({ stock, onDeconnecte }: Props) {
 
 /** Le nombre de boosters, suivi de l'icône. Un clic affiche dessous le temps avant le
  * prochain booster. */
-function CompteurBoosters({ stock }: { stock: Stock | null }) {
+function CompteurBoosters({ stock }: { stock: Stock | null | undefined }) {
   const [ouvert, setOuvert] = useState(false)
   // useRef : une référence vers l'élément du DOM, pour savoir si un clic tombe dedans.
   const zone = useRef<HTMLDivElement>(null)
@@ -145,6 +145,10 @@ function CompteurBoosters({ stock }: { stock: Stock | null }) {
     }
   }, [ouvert])
 
+  if (stock === undefined) {
+    // Premier chargement : rien plutôt qu'un message, il ne dure qu'un instant.
+    return null
+  }
   if (stock === null) {
     return <p className="text-sm text-discret">Boosters indisponibles</p>
   }
@@ -201,7 +205,7 @@ function PopupRecharge({
       ) : (
         <>
           Prochain booster dans{' '}
-          <strong className="texte-degrade tabular-nums">
+          <strong className="text-accent tabular-nums">
             {formaterDuree(prochaineRecharge.getTime() - maintenant)}
           </strong>
         </>

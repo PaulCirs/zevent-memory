@@ -1,15 +1,21 @@
-"""Routes des cartes : GET /api/cartes/dernieres (dernières grosses cartes de l'accueil)."""
+"""Routes des cartes, pour l'accueil.
+
+- GET /api/cartes/dernieres : les dernières grosses cartes tirées ;
+- GET /api/cartes/chances : les chances de la 5e carte et les épiques jamais tirées.
+"""
 
 from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
-from app.models import Card, CardCopy, Rarity, User, Variant
+from app.models import BoosterType, Card, CardCopy, Rarity, User, Variant
+from app.regles import RARETE_UNIQUE, Regles
+from app.routes.boosters import get_regles
 from app.sessions import utilisateur_courant
 
 router = APIRouter(prefix="/api/cartes")
@@ -68,3 +74,54 @@ async def dernieres_grosses_cartes(
         # Chaque ligne (Row) se décompose comme un tuple, typé d'après le select().
         for exemplaire, carte, pseudo in resultat
     ]
+
+
+class ChanceRarete(BaseModel):
+    rarity: Rarity
+    # Probabilité entre 0 et 1 (0,2 = 20 %) : le front la met en pourcentage.
+    chance: float
+
+
+class Chances(BaseModel):
+    # Raretés possibles de la 5e carte d'un booster normal, de la plus courante à la plus rare.
+    cinquieme_carte: list[ChanceRarete]
+    # Épiques que personne n'a encore tirées : leur exemplaire unique est encore à prendre.
+    epiques_non_tirees: int
+    epiques_total: int
+
+
+@router.get("/chances")
+async def chances(
+    _user: Annotated[User, Depends(utilisateur_courant)],
+    db: Annotated[AsyncSession, Depends(get_session)],
+    # Les taux viennent de regles.py, seule source des règles : les changer là met l'accueil
+    # à jour tout seul. Dépendance (et pas REGLES en direct) pour pouvoir la remplacer en test.
+    regles: Annotated[Regles, Depends(get_regles)],
+) -> Chances:
+    """Ce que l'accueil affiche à côté des boosters : chances de la 5e carte, épiques restantes."""
+    # La 5e carte d'un booster NORMAL : le golden (0,2 % des boosters) a ses propres taux,
+    # on ne les mélange pas pour garder des chiffres ronds et lisibles.
+    taux = regles.types_booster[BoosterType.NORMAL].emplacements[-1]
+    cinquieme = [
+        ChanceRarete(rarity=rarete, chance=taux[rarete])
+        # On parcourt Rarity (et pas taux) : l'ordre suit l'enum, de COMMON à EPIC, quel que
+        # soit l'ordre d'écriture dans regles.py.
+        for rarete in Rarity
+        if rarete in taux
+    ]
+
+    # « Jamais tirée » = pas d'exemplaire unique : la première épique tirée au monde est
+    # toujours unique (RARETE_UNIQUE, garanti par la route d'ouverture et l'index unique
+    # partiel). Chercher l'unique plutôt que n'importe quel exemplaire profite de cet index
+    # (uq_card_copies_card_id_variant_unique), qui ne contient qu'une ligne par épique tirée.
+    deja_tiree = exists().where(CardCopy.card_id == Card.id, CardCopy.variant == Variant.UNIQUE)
+    # count(*) FILTER (WHERE …) : deux comptes en une seule lecture de la table cards.
+    ligne = (
+        await db.execute(
+            select(func.count(), func.count().filter(~deja_tiree)).where(
+                Card.rarity == RARETE_UNIQUE
+            )
+        )
+    ).one()
+    total, non_tirees = ligne
+    return Chances(cinquieme_carte=cinquieme, epiques_non_tirees=non_tirees, epiques_total=total)

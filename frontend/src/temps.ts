@@ -18,6 +18,28 @@ export function formaterDuree(millisecondes: number): string {
   return `${String(minutes)}:${ss}`
 }
 
+const MINUTE = 60_000
+const HEURE = 60 * MINUTE
+const JOUR = 24 * HEURE
+
+/** Temps écoulé depuis un évènement : « à l'instant », « il y a 5 min », « il y a 3 h »,
+ * « il y a 2 j ». Arrondi à l'unité INFÉRIEURE : 59 min restent « il y a 59 min ».
+ *
+ * Moins d'une minute, ou une durée négative (horloges un peu décalées) : « à l'instant ».
+ */
+export function formaterIlYa(millisecondes: number): string {
+  if (millisecondes < MINUTE) {
+    return 'à l’instant'
+  }
+  if (millisecondes < HEURE) {
+    return `il y a ${String(Math.floor(millisecondes / MINUTE))} min`
+  }
+  if (millisecondes < JOUR) {
+    return `il y a ${String(Math.floor(millisecondes / HEURE))} h`
+  }
+  return `il y a ${String(Math.floor(millisecondes / JOUR))} j`
+}
+
 /** L'heure actuelle (Date.now()), remise à jour toutes les `intervalle` ms.
  *
  * Le composant qui l'utilise est réaffiché à chaque mise à jour : c'est ce qui fait
