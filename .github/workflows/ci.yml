@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@v7
 
       # setup-uv ne publie pas d'étiquette majeure (v10) : version complète obligatoire.
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
 

@@ -1,34 +1,15 @@
-import { useState } from 'react'
-import { deconnexion, ErreurApi, type Joueur } from './api'
+import { useMiseEnPage } from './contexte'
 
-type Props = {
-  joueur: Joueur
-  onDeconnecte: () => void
-}
-
-/** Accueil provisoire : le vrai (bouton « Ouvrir », dernières grosses cartes) arrive à
- * l'étape 6. La déconnexion ira alors dans le menu. */
-export default function Accueil({ joueur, onDeconnecte }: Props) {
-  const [erreur, setErreur] = useState<string | null>(null)
-
-  async function seDeconnecter() {
-    try {
-      await deconnexion()
-      // Plus de joueur : la route protégée renvoie d'elle-même vers /connexion.
-      onDeconnecte()
-    } catch (e) {
-      setErreur(e instanceof ErreurApi ? e.message : 'Erreur inattendue.')
-    }
-  }
-
+/** Accueil provisoire : le vrai (bouton « Ouvrir », dernières grosses cartes) arrive avec
+ * la sous-issue 6.3. */
+export default function Accueil() {
+  const { joueur } = useMiseEnPage()
   return (
-    <main>
-      <h1>ZEvent Memory</h1>
-      <p>Connecté en tant que {joueur.username}.</p>
-      {erreur !== null && <p role="alert">{erreur}</p>}
-      <button type="button" onClick={() => void seDeconnecter()}>
-        Déconnexion
-      </button>
+    <main className="mx-auto max-w-6xl px-4 py-12 md:px-8">
+      <h1 className="text-3xl font-bold">Accueil</h1>
+      <p className="mt-2 text-discret">
+        Connecté en tant que {joueur.username}.
+      </p>
     </main>
   )
 }

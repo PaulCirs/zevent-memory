@@ -1,0 +1,6 @@
+{
+  "semi": false,
+  "singleQuote": true,
+  "plugins": ["./node_modules/prettier-plugin-tailwindcss/dist/index.mjs"],
+  "tailwindStylesheet": "./src/index.css"
+}
