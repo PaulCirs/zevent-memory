@@ -33,7 +33,7 @@ describe('App', () => {
       afficher('/')
 
       expect(
-        await screen.findByText('Connecté en tant que Alice.'),
+        await screen.findByRole('heading', { name: 'Tes boosters' }),
       ).toBeInTheDocument()
     })
 
@@ -43,7 +43,7 @@ describe('App', () => {
       afficher('/connexion')
 
       expect(
-        await screen.findByText('Connecté en tant que Alice.'),
+        await screen.findByRole('heading', { name: 'Tes boosters' }),
       ).toBeInTheDocument()
     })
 
@@ -81,7 +81,7 @@ describe('App', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
 
       expect(
-        await screen.findByText('Connecté en tant que Alice.'),
+        await screen.findByRole('heading', { name: 'Tes boosters' }),
       ).toBeInTheDocument()
       expect(fauxFetch).toHaveBeenCalledWith(
         '/api/connexion',
@@ -141,7 +141,7 @@ describe('App', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Créer mon compte' }))
 
       expect(
-        await screen.findByText('Connecté en tant que Alice.'),
+        await screen.findByRole('heading', { name: 'Tes boosters' }),
       ).toBeInTheDocument()
     })
 
@@ -221,7 +221,7 @@ describe('App', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Créer mon compte' }))
 
       expect(
-        await screen.findByText('Connecté en tant que Alice.'),
+        await screen.findByRole('heading', { name: 'Tes boosters' }),
       ).toBeInTheDocument()
     })
 
@@ -238,7 +238,7 @@ describe('App', () => {
       remplir('a', 'court')
       fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
 
-      await screen.findByText('Connecté en tant que Alice.')
+      await screen.findByRole('heading', { name: 'Tes boosters' })
       expect(fauxFetch).toHaveBeenCalledWith(
         '/api/connexion',
         expect.objectContaining({ method: 'POST' }),

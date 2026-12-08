@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { formaterDuree } from './temps'
+import { formaterDuree, formaterIlYa } from './temps'
 
 const SECONDE = 1000
 const MINUTE = 60 * SECONDE
 const HEURE = 60 * MINUTE
+const JOUR = 24 * HEURE
 
 describe('formaterDuree', () => {
   it.each([
@@ -29,5 +30,28 @@ describe('formaterDuree', () => {
 
   it('affiche 0:00 une fois l’échéance passée', () => {
     expect(formaterDuree(-5 * SECONDE)).toBe('0:00')
+  })
+})
+
+describe('formaterIlYa', () => {
+  it.each([
+    [0, 'à l’instant'],
+    [59 * SECONDE, 'à l’instant'],
+    [MINUTE, 'il y a 1 min'],
+    [5 * MINUTE + 59 * SECONDE, 'il y a 5 min'],
+    [59 * MINUTE + 59 * SECONDE, 'il y a 59 min'],
+    [HEURE, 'il y a 1 h'],
+    [23 * HEURE + 59 * MINUTE, 'il y a 23 h'],
+    [JOUR, 'il y a 1 j'],
+    [45 * JOUR, 'il y a 45 j'],
+  ])('%i ms → %s', (ms, attendu) => {
+    // Arrondi à l'unité inférieure : 5 min 59 s restent « 5 min ».
+    expect(formaterIlYa(ms)).toBe(attendu)
+  })
+
+  it('dit « à l’instant » pour une date un peu dans le futur', () => {
+    // Horloges légèrement décalées malgré le recalage : jamais « il y a -1 min ».
+    expect(formaterIlYa(-30 * SECONDE)).toBe('à l’instant')
+    expect(formaterIlYa(-2 * HEURE)).toBe('à l’instant')
   })
 })

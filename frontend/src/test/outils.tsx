@@ -30,13 +30,33 @@ export const STOCK_PAR_DEFAUT = () =>
     prochaine_recharge: new Date(Date.now() + 3_600_000).toISOString(),
   })
 
+/** Chances renvoyées par défaut : les taux de regles.py, 12 épiques sur 25 jamais tirées. */
+export const CHANCES_PAR_DEFAUT = () =>
+  json({
+    cinquieme_carte: [
+      { rarity: 'COMMON', chance: 0.74 },
+      { rarity: 'SPE', chance: 0.05 },
+      { rarity: 'RARE', chance: 0.2 },
+      { rarity: 'EPIC', chance: 0.01 },
+    ],
+    epiques_non_tirees: 12,
+    epiques_total: 25,
+  })
+
 /** Remplace fetch par le faux backend. Renvoie le faux fetch, pour vérifier les appels.
  *
- * GET /api/boosters a une réponse par défaut : la barre du haut l'appelle sur chaque page
- * d'un joueur connecté, et la plupart des tests ne s'y intéressent pas.
+ * Trois routes ont une réponse par défaut, car la plupart des tests ne s'y intéressent
+ * pas : GET /api/boosters (la barre du haut l'appelle sur chaque page d'un joueur
+ * connecté), GET /api/cartes/dernieres (l'accueil, liste vide) et GET /api/cartes/chances
+ * (l'accueil, les taux du jeu).
  */
 export function simulerApi(api: FausseApi) {
-  const toutes: FausseApi = { '/api/boosters': STOCK_PAR_DEFAUT, ...api }
+  const toutes: FausseApi = {
+    '/api/boosters': STOCK_PAR_DEFAUT,
+    '/api/cartes/dernieres': () => json([]),
+    '/api/cartes/chances': CHANCES_PAR_DEFAUT,
+    ...api,
+  }
   const fauxFetch = vi.fn((url: string) => {
     const reponse = toutes[url]
     if (reponse === undefined) {
