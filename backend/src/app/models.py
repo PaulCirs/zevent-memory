@@ -180,6 +180,16 @@ class CardCopy(Base):
         CheckConstraint("position BETWEEN 1 AND 5", name="position_dans_le_booster"),
         # Collection d'un joueur : « ses exemplaires de chaque carte ».
         Index("ix_card_copies_owner_id_card_id", "owner_id", "card_id"),
+        # « Dernières grosses cartes » de l'accueil (GET /api/cartes/dernieres) : les colonnes
+        # de son ORDER BY, dans le même ordre. PostgreSQL parcourt l'index à l'envers (des
+        # plus récents aux plus anciens) et s'arrête dès qu'il a trouvé assez de rares et
+        # d'épiques, au lieu de trier toute la table à chaque affichage de l'accueil.
+        Index(
+            "ix_card_copies_obtained_at_opening_id_position",
+            "obtained_at",
+            "opening_id",
+            "position",
+        ),
         # Index unique PARTIEL : il ne porte que sur les lignes « unique ».
         # Résultat : au plus un exemplaire unique par carte, autant de standards qu'on veut.
         Index(
