@@ -13,7 +13,7 @@
 
 # uv, déclaré comme une étape à part pour que Dependabot le voie. Rien n'y est construit :
 # on y prend juste le binaire uv (version figée).
-FROM ghcr.io/astral-sh/uv:0.13.10 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
 
 # --- Étape 1 : installation des dépendances ---------------------------------------------
 # Même image Python que l'étape finale : le .venv pointe vers /usr/local/bin/python3, qui
