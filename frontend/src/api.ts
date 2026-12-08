@@ -92,3 +92,44 @@ export async function inscription(
 export async function deconnexion(): Promise<void> {
   await appeler('/api/deconnexion', {})
 }
+
+/** Boosters du joueur. `prochaineRecharge` est sur l'horloge de CE navigateur. */
+export type Stock = {
+  stock: number
+  /** Heure du prochain booster gagné, ou null si le stock est plein. */
+  prochaineRecharge: Date | null
+}
+
+/** Le stock tel que l'API l'envoie (GET /api/boosters, POST /api/boosters/open). */
+export type StockJson = {
+  stock: number
+  prochaine_recharge: string | null
+}
+
+/** Convertit le stock de l'API, en recalant l'heure sur l'horloge du navigateur.
+ *
+ * Le serveur donne l'heure du prochain booster sur SA montre. Si celle du joueur avance
+ * de 2 minutes, le compte à rebours finirait 2 minutes trop tôt. L'en-tête HTTP `Date`
+ * de la réponse donne l'heure du serveur au moment où il a répondu : l'écart avec
+ * Date.now() est le décalage entre les deux horloges (à la seconde près).
+ */
+export function versStock(json: StockJson, dateServeur: string | null): Stock {
+  const heureServeur = dateServeur === null ? NaN : Date.parse(dateServeur)
+  // En-tête absent ou illisible : on suppose les horloges à l'heure.
+  const decalage = Number.isNaN(heureServeur) ? 0 : heureServeur - Date.now()
+  return {
+    stock: json.stock,
+    prochaineRecharge:
+      json.prochaine_recharge === null
+        ? null
+        : new Date(Date.parse(json.prochaine_recharge) - decalage),
+  }
+}
+
+export async function stockBoosters(): Promise<Stock> {
+  const reponse = await appeler('/api/boosters')
+  return versStock(
+    (await reponse.json()) as StockJson,
+    reponse.headers.get('Date'),
+  )
+}
