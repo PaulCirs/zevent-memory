@@ -8,8 +8,9 @@ import type { Joueur, Stock } from './api'
  */
 export type ContexteMiseEnPage = {
   joueur: Joueur
-  /** null tant qu'il n'est pas chargé, ou si l'API n'a pas répondu. */
-  stock: Stock | null
+  /** undefined pendant le premier chargement ; null si l'API n'a pas répondu (et
+   * qu'aucun stock n'avait encore été chargé). */
+  stock: Stock | null | undefined
   /** Remplace le stock (par exemple avec celui que renvoie une ouverture). */
   mettreAJourStock: (stock: Stock) => void
 }

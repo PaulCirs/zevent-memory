@@ -1,4 +1,4 @@
-"""Tests de GET /api/cartes/dernieres (app.routes.cartes)."""
+"""Tests de GET /api/cartes/dernieres et GET /api/cartes/chances (app.routes.cartes)."""
 
 from datetime import datetime, timedelta
 
@@ -9,13 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.main import app
 from app.models import BoosterOpening, BoosterType, Card, CardCopy, Rarity, User, Variant
-from app.regles import REGLES, TAILLE_BOOSTER, Regles, TypeBooster
+from app.regles import CINQUIEME_CARTE, REGLES, TAILLE_BOOSTER, Regles, TypeBooster
 from app.routes.boosters import get_regles
 from app.routes.cartes import NOMBRE_DERNIERES
 
 pytestmark = pytest.mark.anyio
 
 URL = "/api/cartes/dernieres"
+URL_CHANCES = "/api/cartes/chances"
 
 
 # --- Fixtures et aides ----------------------------------------------------------------------
@@ -303,3 +304,173 @@ async def test_une_vraie_ouverture_apparait_dans_la_liste(
     assert [carte["card_id"] for carte in reponse.json()] == attendu
     # La 1re épique tirée au monde est forcément unique.
     assert {carte["variant"] for carte in reponse.json()} == {"unique"}
+
+
+# --- GET /api/cartes/chances ----------------------------------------------------------------
+
+
+def regles_normales(cinquieme: dict[Rarity, float]) -> Regles:
+    """REGLES, avec une autre 5e carte pour le booster normal (le golden ne change pas)."""
+    normal = REGLES.types_booster[BoosterType.NORMAL]
+    return Regles(
+        stock_depart=REGLES.stock_depart,
+        stock_max=REGLES.stock_max,
+        duree_recharge=REGLES.duree_recharge,
+        types_booster={
+            **REGLES.types_booster,
+            BoosterType.NORMAL: TypeBooster(normal.chance, (*normal.emplacements[:-1], cinquieme)),
+        },
+    )
+
+
+async def lire_chances(client: AsyncClient) -> dict[str, object]:
+    reponse = await client.get(URL_CHANCES)
+    assert reponse.status_code == 200
+    corps: dict[str, object] = reponse.json()
+    return corps
+
+
+async def test_chances_sans_connexion_repond_401(client: AsyncClient) -> None:
+    reponse = await client.get(URL_CHANCES)
+    assert reponse.status_code == 401
+
+
+async def test_chances_de_la_cinquieme_carte_des_regles(client: AsyncClient, alice: User) -> None:
+    # Les vrais taux de regles.py, dans l'ordre des raretés : 74 / 5 / 20 / 1 %.
+    corps = await lire_chances(client)
+    assert corps["cinquieme_carte"] == [
+        {"rarity": "COMMON", "chance": CINQUIEME_CARTE[Rarity.COMMON]},
+        {"rarity": "SPE", "chance": CINQUIEME_CARTE[Rarity.SPE]},
+        {"rarity": "RARE", "chance": CINQUIEME_CARTE[Rarity.RARE]},
+        {"rarity": "EPIC", "chance": CINQUIEME_CARTE[Rarity.EPIC]},
+    ]
+
+
+async def test_les_chances_font_100_pourcent(client: AsyncClient, alice: User) -> None:
+    corps = await lire_chances(client)
+    assert isinstance(corps["cinquieme_carte"], list)
+    assert sum(ligne["chance"] for ligne in corps["cinquieme_carte"]) == pytest.approx(1.0)
+
+
+async def test_chances_suivent_les_regles_et_l_ordre_des_raretes(
+    client: AsyncClient, alice: User
+) -> None:
+    # Taux écrits dans le désordre, et sans Spé : la réponse suit l'ordre de Rarity et
+    # n'invente pas de ligne à 0 %.
+    app.dependency_overrides[get_regles] = lambda: regles_normales(
+        {Rarity.EPIC: 0.5, Rarity.COMMON: 0.3, Rarity.RARE: 0.2}
+    )
+    corps = await lire_chances(client)
+    assert corps["cinquieme_carte"] == [
+        {"rarity": "COMMON", "chance": 0.3},
+        {"rarity": "RARE", "chance": 0.2},
+        {"rarity": "EPIC", "chance": 0.5},
+    ]
+
+
+async def test_chances_ignorent_le_golden(client: AsyncClient, alice: User) -> None:
+    # Le golden a sa propre 5e carte (85 % rare, 15 % épique) : elle n'est pas affichée.
+    corps = await lire_chances(client)
+    assert isinstance(corps["cinquieme_carte"], list)
+    assert {ligne["rarity"] for ligne in corps["cinquieme_carte"]} == {
+        "COMMON",
+        "SPE",
+        "RARE",
+        "EPIC",
+    }
+
+
+async def test_aucune_epique_tiree(client: AsyncClient, alice: User) -> None:
+    # Le jeu de test a 5 épiques, toutes encore à prendre.
+    corps = await lire_chances(client)
+    assert corps["epiques_non_tirees"] == 5
+    assert corps["epiques_total"] == 5
+
+
+async def test_sans_aucune_carte_en_base(client: AsyncClient, session: AsyncSession) -> None:
+    # Base vide (pas d'import) : zéro partout, pas d'erreur.
+    joueur = await client.post(
+        "/api/inscription", json={"username": "Vide", "password": "un mot de passe long"}
+    )
+    assert joueur.status_code == 201
+    corps = await lire_chances(client)
+    assert corps["epiques_non_tirees"] == 0
+    assert corps["epiques_total"] == 0
+
+
+async def test_une_epique_tiree_n_est_plus_comptee(
+    client: AsyncClient,
+    session: AsyncSession,
+    alice: User,
+    bob: User,
+    cartes: dict[str, Card],
+) -> None:
+    await tirer(session, bob, [(cartes["epique0"], Variant.UNIQUE)], timedelta(0))
+    corps = await lire_chances(client)
+    assert corps["epiques_non_tirees"] == 4
+    assert corps["epiques_total"] == 5
+
+
+async def test_une_epique_tiree_plusieurs_fois_compte_une_fois(
+    client: AsyncClient,
+    session: AsyncSession,
+    alice: User,
+    bob: User,
+    cartes: dict[str, Card],
+) -> None:
+    # L'unique, puis deux standards de la même épique : une seule épique découverte.
+    epique = cartes["epique1"]
+    await tirer(session, bob, [(epique, Variant.UNIQUE)], timedelta(hours=2))
+    await tirer(session, alice, [epique], timedelta(hours=1))
+    await tirer(session, bob, [epique], timedelta(0))
+    corps = await lire_chances(client)
+    assert corps["epiques_non_tirees"] == 4
+
+
+async def test_les_autres_raretes_ne_comptent_pas(
+    client: AsyncClient,
+    session: AsyncSession,
+    alice: User,
+    bob: User,
+    cartes: dict[str, Card],
+) -> None:
+    await tirer(
+        session,
+        bob,
+        [cartes["commune"], cartes["spe"], cartes["rare"], cartes["rare2"]],
+        timedelta(0),
+    )
+    corps = await lire_chances(client)
+    assert corps["epiques_non_tirees"] == 5
+    assert corps["epiques_total"] == 5
+
+
+async def test_toutes_les_epiques_tirees(
+    client: AsyncClient,
+    session: AsyncSession,
+    alice: User,
+    bob: User,
+    cartes: dict[str, Card],
+) -> None:
+    epiques = [(cartes[f"epique{i}"], Variant.UNIQUE) for i in range(TAILLE_BOOSTER)]
+    await tirer(session, bob, list(epiques), timedelta(0))
+    corps = await lire_chances(client)
+    assert corps["epiques_non_tirees"] == 0
+    assert corps["epiques_total"] == 5
+
+
+async def test_une_vraie_ouverture_fait_baisser_le_compteur(
+    client: AsyncClient, alice: User, cartes: dict[str, Card]
+) -> None:
+    # De bout en bout : booster forcé à 5 épiques, ouvert par la route d'ouverture.
+    app.dependency_overrides[get_regles] = lambda: Regles(
+        stock_depart=REGLES.stock_depart,
+        stock_max=REGLES.stock_max,
+        duree_recharge=REGLES.duree_recharge,
+        types_booster={
+            BoosterType.NORMAL: TypeBooster(1.0, ({Rarity.EPIC: 1.0},) * TAILLE_BOOSTER)
+        },
+    )
+    assert (await client.post("/api/boosters/open")).status_code == 200
+    corps = await lire_chances(client)
+    assert corps["epiques_non_tirees"] == 0
