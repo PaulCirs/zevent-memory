@@ -16,12 +16,15 @@ type Props = {
  * on change de page : elle n'est ni démontée ni rechargée.
  */
 export default function MiseEnPage({ joueur, onDeconnecte }: Props) {
-  const [stock, setStock] = useState<Stock | null>(null)
+  // undefined : premier chargement en cours ; null : il a échoué (voir contexte.ts).
+  const [stock, setStock] = useState<Stock | null | undefined>(undefined)
 
   const chargerStock = useCallback(() => {
     stockBoosters().then(setStock, () => {
       // API injoignable : on garde l'ancien stock s'il y en a un (la barre l'affiche
-      // encore), sinon la barre affiche « boosters indisponibles ».
+      // encore), sinon on passe à null : « boosters indisponibles ».
+      // ?? : remplace seulement undefined et null, pas un stock (même de 0 booster).
+      setStock((ancien) => ancien ?? null)
     })
   }, [])
 

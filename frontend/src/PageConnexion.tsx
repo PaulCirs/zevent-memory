@@ -164,7 +164,7 @@ export default function PageConnexion({ mode, onConnecte }: Props) {
           <button
             type="submit"
             disabled={envoiEnCours}
-            className="rounded-full degrade-accent px-6 py-3 font-semibold text-sur-accent hover:brightness-110 disabled:opacity-60"
+            className="rounded-full bg-accent px-6 py-3 font-semibold text-sur-accent hover:bg-accent-survol disabled:opacity-60"
           >
             {estInscription ? 'Créer mon compte' : 'Se connecter'}
           </button>
