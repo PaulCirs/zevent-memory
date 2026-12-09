@@ -106,17 +106,23 @@ export type StockJson = {
   prochaine_recharge: string | null
 }
 
-/** Convertit le stock de l'API, en recalant l'heure sur l'horloge du navigateur.
+/** Avance de l'horloge du serveur sur celle du navigateur, en ms (négatif s'il retarde).
  *
- * Le serveur donne l'heure du prochain booster sur SA montre. Si celle du joueur avance
- * de 2 minutes, le compte à rebours finirait 2 minutes trop tôt. L'en-tête HTTP `Date`
- * de la réponse donne l'heure du serveur au moment où il a répondu : l'écart avec
- * Date.now() est le décalage entre les deux horloges (à la seconde près).
+ * Le serveur date tout sur SA montre. Si celle du joueur avance de 2 minutes, un compte
+ * à rebours finirait 2 minutes trop tôt. L'en-tête HTTP `Date` de la réponse donne
+ * l'heure du serveur au moment où il a répondu : l'écart avec Date.now() est le décalage
+ * entre les deux horloges (à la seconde près). Pour passer une heure du serveur sur
+ * l'horloge du navigateur, on lui retire ce décalage.
  */
-export function versStock(json: StockJson, dateServeur: string | null): Stock {
+function decalageHorloge(dateServeur: string | null): number {
   const heureServeur = dateServeur === null ? NaN : Date.parse(dateServeur)
   // En-tête absent ou illisible : on suppose les horloges à l'heure.
-  const decalage = Number.isNaN(heureServeur) ? 0 : heureServeur - Date.now()
+  return Number.isNaN(heureServeur) ? 0 : heureServeur - Date.now()
+}
+
+/** Convertit le stock de l'API, en recalant l'heure sur l'horloge du navigateur. */
+export function versStock(json: StockJson, dateServeur: string | null): Stock {
+  const decalage = decalageHorloge(dateServeur)
   return {
     stock: json.stock,
     prochaineRecharge:
@@ -132,4 +138,98 @@ export async function stockBoosters(): Promise<Stock> {
     (await reponse.json()) as StockJson,
     reponse.headers.get('Date'),
   )
+}
+
+export type Rarete = 'COMMON' | 'SPE' | 'RARE' | 'EPIC'
+export type Variante = 'standard' | 'unique'
+
+/** Une rare ou une épique tirée récemment par un joueur (liste de l'accueil). */
+export type GrosseCarte = {
+  cardId: number
+  number: string
+  name: string
+  rarity: Rarete
+  variant: Variante
+  /** Chemin relatif (« thumb/12-xxx.webp ») : l'image est servie sous /images/. */
+  imageThumb: string
+  username: string
+  /** Heure du tirage, sur l'horloge de CE navigateur. */
+  obtenueLe: Date
+}
+
+/** Une grosse carte telle que l'API l'envoie (GET /api/cartes/dernieres). */
+export type GrosseCarteJson = {
+  card_id: number
+  number: string
+  name: string
+  rarity: Rarete
+  variant: Variante
+  image_thumb: string
+  username: string
+  obtained_at: string
+}
+
+/** Convertit la liste de l'API, en recalant les heures sur l'horloge du navigateur :
+ * sans cela, un tirage fait à l'instant pourrait s'afficher « dans 2 minutes ». */
+export function versGrossesCartes(
+  json: GrosseCarteJson[],
+  dateServeur: string | null,
+): GrosseCarte[] {
+  const decalage = decalageHorloge(dateServeur)
+  return json.map((carte) => ({
+    cardId: carte.card_id,
+    number: carte.number,
+    name: carte.name,
+    rarity: carte.rarity,
+    variant: carte.variant,
+    imageThumb: carte.image_thumb,
+    username: carte.username,
+    obtenueLe: new Date(Date.parse(carte.obtained_at) - decalage),
+  }))
+}
+
+export async function dernieresGrossesCartes(): Promise<GrosseCarte[]> {
+  const reponse = await appeler('/api/cartes/dernieres')
+  return versGrossesCartes(
+    (await reponse.json()) as GrosseCarteJson[],
+    reponse.headers.get('Date'),
+  )
+}
+
+/** Adresse d'une image de carte : la base stocke « thumb/xxx.webp », servi sous /images/
+ * (par nginx en prod, par Vite en dev : voir vite.config.ts). */
+export function urlImage(chemin: string): string {
+  return `/images/${chemin}`
+}
+
+/** Chances qu'a la 5e carte d'un booster normal d'être de chaque rareté. */
+export type ChanceRarete = {
+  rarity: Rarete
+  /** Entre 0 et 1 (0,2 = 20 %). */
+  chance: number
+}
+
+/** Le bloc « 5e carte » de l'accueil. */
+export type Chances = {
+  /** De la plus courante à la plus rare. */
+  cinquiemeCarte: ChanceRarete[]
+  /** Épiques que personne n'a encore tirées (leur exemplaire unique est à prendre). */
+  epiquesNonTirees: number
+  epiquesTotal: number
+}
+
+type ChancesJson = {
+  cinquieme_carte: ChanceRarete[]
+  epiques_non_tirees: number
+  epiques_total: number
+}
+
+export async function chances(): Promise<Chances> {
+  const reponse = await appeler('/api/cartes/chances')
+  const json = (await reponse.json()) as ChancesJson
+  return {
+    cinquiemeCarte: json.cinquieme_carte,
+    epiquesNonTirees: json.epiques_non_tirees,
+    epiquesTotal: json.epiques_total,
+  }
 }

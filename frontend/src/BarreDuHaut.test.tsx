@@ -23,8 +23,9 @@ function reponseStock(stock: number, dans: number | null, serveur = T0) {
     )
 }
 
-/** Le compteur de boosters : un bouton nommé « 12 boosters » (son aria-label). */
-const compteur = () => screen.findByRole('button', { name: /booster/ })
+/** Le compteur de boosters : un bouton nommé « 12 boosters » (son aria-label). Le nom
+ * entier, pour ne pas attraper le bouton « Ouvrir un booster » de l'accueil. */
+const compteur = () => screen.findByRole('button', { name: /^\d+ boosters?$/ })
 
 /** Clique sur le compteur et renvoie la popup qu'il ouvre. */
 async function ouvrirPopup() {
@@ -146,7 +147,9 @@ describe('barre du haut', () => {
       afficher('/')
       const popup = await ouvrirPopup()
 
-      fireEvent.pointerDown(screen.getByRole('heading', { name: 'Accueil' }))
+      fireEvent.pointerDown(
+        screen.getByRole('heading', { name: 'Tes boosters' }),
+      )
 
       expect(popup).not.toBeInTheDocument()
     })
@@ -221,11 +224,13 @@ describe('barre du haut', () => {
       })
       await screen.findByRole('button', { name: '4 boosters' })
 
-      // La popup est remontée (key) : c'est une nouvelle, toujours ouverte.
+      // La popup est remontée (key) : c'est une nouvelle, toujours ouverte. On la
+      // retrouve par son id (l'accueil affiche lui aussi « Prochain booster dans »).
       expect(popup).not.toBeInTheDocument()
-      expect(
-        await screen.findByText(/^Prochain booster dans/),
-      ).toHaveTextContent('1:00:00')
+      const id = (await compteur()).getAttribute('aria-controls') ?? ''
+      expect(document.getElementById(id)).toHaveTextContent(
+        'Prochain booster dans 1:00:00',
+      )
     })
 
     it('ne redemande rien quand le stock est plein', async () => {
