@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import Accueil from './Accueil'
 import { moi, type Joueur } from './api'
 import MiseEnPage from './MiseEnPage'
+import Ouverture from './Ouverture'
 import PageConnexion from './PageConnexion'
 
 // undefined : on ne sait pas encore (GET /api/moi en cours) ; null : personne n'est
@@ -81,6 +82,8 @@ export default function App() {
         }
       >
         <Route path="/" element={<Accueil />} />
+        {/* Pas d'onglet dans la barre : on y arrive par le bouton de l'accueil. */}
+        <Route path="/ouverture" element={<Ouverture />} />
       </Route>
       {/* Toute autre adresse : retour à l'accueil (qui renvoie vers /connexion au besoin). */}
       <Route path="*" element={<Navigate to="/" replace />} />

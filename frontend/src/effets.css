@@ -1,0 +1,232 @@
+/* Effets de l'écran d'ouverture : PROVISOIRES, tous ici pour être remplacés d'un bloc.
+
+   Ces règles sont hors de tout @layer, exprès : les classes de Tailwind sont rangées dans
+   @layer utilities, et une règle sans couche passe toujours devant une règle en couche.
+   Un cadre de carte qui a à la fois border-trait (Tailwind) et effet-golden prend donc
+   bien la bordure dorée. */
+
+/* --- Le booster qui s'ouvre ------------------------------------------------------------- */
+
+/* Le booster est fait de deux copies du même visuel (BoosterEnDeux, Ouverture.tsx), chacune
+   coupée à 18 % de la hauteur par clip-path : inset(haut droite bas gauche) rogne
+   l'élément de chaque côté. Superposées, elles redonnent le booster entier. */
+.booster-haut {
+  clip-path: inset(0 0 82% 0); /* garde seulement les 18 % du haut */
+}
+.booster-bas {
+  clip-path: inset(18% 0 0 0); /* garde tout sauf ces 18 % */
+}
+
+/* La ligne de découpe. Sa longueur (scaleX) et son point de départ viennent du composant
+   (style) : elle suit le doigt pendant un glissement. */
+.booster-decoupe {
+  box-shadow: 0 0 8px var(--color-encre);
+}
+
+/* L'ouverture, en étapes qui s'enchaînent grâce aux délais (2e durée de chaque ligne).
+   La fin de la dernière (1700 + 500 = 2200 ms) doit rester DUREE_OUVERTURE dans
+   Ouverture.tsx, qui n'affiche la 1re carte qu'après ; la fin de la découpe (350 ms),
+   DUREE_DECOUPE. forwards : à la fin de son animation, chaque morceau garde son état
+   final (parti, invisible…).
+
+      0 →  350 ms  la ligne de découpe traverse le booster
+    350 →  850 ms  le haut s'envole en tournant, et s'efface
+    750 → 1350 ms  les cartes sortent par l'ouverture (elles montent)
+   1250 → 1750 ms  le bas descend et s'efface
+   1700 → 2200 ms  les cartes reviennent au centre en grossissant : au premier plan */
+.booster-s-ouvre .booster-decoupe {
+  animation:
+    decoupe 350ms ease-out forwards,
+    disparition 200ms ease-in 350ms forwards;
+}
+.booster-s-ouvre .booster-haut {
+  animation: haut-s-envole 500ms ease-in 350ms forwards;
+}
+.booster-s-ouvre .booster-cartes {
+  /* Deux animations à la suite sur la même propriété (transform) : la seconde, plus
+     loin dans la liste, prend la main à son démarrage, en partant d'où la première
+     s'est arrêtée (son « from »). */
+  animation:
+    cartes-sortent 600ms ease-out 750ms forwards,
+    cartes-avancent 500ms ease-in-out 1700ms forwards;
+}
+.booster-s-ouvre .booster-bas {
+  animation: bas-descend 500ms ease-in 1250ms forwards;
+}
+
+/* Ouvert par un glissement : le doigt a déjà découpé le booster. Même enchaînement, mais
+   sans l'étape de la découpe : chaque délai est avancé de 350 ms (DUREE_DECOUPE). */
+.booster-deja-decoupe .booster-decoupe {
+  animation: disparition 200ms ease-in forwards;
+}
+.booster-deja-decoupe .booster-haut {
+  animation-delay: 0ms;
+}
+.booster-deja-decoupe .booster-cartes {
+  animation-delay: 400ms, 1350ms;
+}
+.booster-deja-decoupe .booster-bas {
+  animation-delay: 900ms;
+}
+
+/* Découpé vers la gauche : le haut s'envole de ce côté-là. */
+.booster-vers-gauche .booster-haut {
+  animation-name: haut-s-envole-gauche;
+}
+
+@keyframes decoupe {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes disparition {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Comme une carte qu'on jette (voir .carte-sortante), en plus ample. */
+@keyframes haut-s-envole {
+  to {
+    transform: translate(45%, -70%) rotate(25deg);
+    opacity: 0;
+  }
+}
+
+@keyframes haut-s-envole-gauche {
+  to {
+    transform: translate(-45%, -70%) rotate(-25deg);
+    opacity: 0;
+  }
+}
+
+@keyframes cartes-sortent {
+  to {
+    transform: translateY(-55%);
+  }
+}
+
+/* Redescendent au centre du booster en grossissant : à peu près la taille de la grande
+   carte qui s'affiche ensuite. */
+@keyframes cartes-avancent {
+  from {
+    transform: translateY(-55%);
+  }
+  to {
+    transform: translateY(-5%) scale(1.3);
+  }
+}
+
+@keyframes bas-descend {
+  to {
+    transform: translateY(60%);
+    opacity: 0;
+  }
+}
+
+/* --- Une carte révélée ------------------------------------------------------------------ */
+
+/* La carte pivote depuis la tranche (rotateY ±90° = vue de profil, donc invisible) jusqu'à
+   être de face. perspective() donne la profondeur : sans elle, la rotation aplatirait
+   la carte au lieu de la faire tourner. Rejouée à chaque carte, car le composant donne
+   une key différente à chacune (React crée alors un nouvel élément). */
+.carte-revelee {
+  animation: carte-apparition 200ms ease-out;
+}
+
+@keyframes carte-apparition {
+  /* -90deg : la carte arrive par la gauche (tranche droite en avant). 90deg la ferait
+     tourner dans l'autre sens. */
+  from {
+    transform: perspective(900px) rotateY(-90deg) scale(0.9);
+    opacity: 0;
+  }
+  to {
+    transform: perspective(900px) rotateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* --- La carte qui s'en va --------------------------------------------------------------- */
+
+/* Quand on passe à la carte suivante, celle qu'on vient de voir file vers la droite en
+   penchant, et s'efface. La durée doit rester celle de DUREE_SORTIE dans Ouverture.tsx.
+   ease-in : elle démarre doucement puis accélère, comme une carte qu'on jette. */
+.carte-sortante {
+  animation: carte-sortie 180ms ease-in forwards;
+}
+
+@keyframes carte-sortie {
+  to {
+    transform: translateX(70%) rotate(10deg);
+    opacity: 0;
+  }
+}
+
+/* --- Booster golden : cadre et fond dorés ----------------------------------------------- */
+
+/* Le cadre d'une carte normale est invisible (bordure transparente, collée à l'image).
+   Golden : la bordure devient dorée, et une marge (padding) laisse voir le fond doré
+   autour de l'image. */
+.effet-golden {
+  padding: 6px;
+  border-color: var(--color-or);
+  /* color-mix dose l'or : 22 % d'or, le reste la surface sombre. */
+  background-color: color-mix(
+    in oklab,
+    var(--color-or) 22%,
+    var(--color-surface)
+  );
+  box-shadow: 0 0 28px color-mix(in oklab, var(--color-or) 45%, transparent);
+}
+
+/* --- Carte unique : bordure qui scintille ----------------------------------------------- */
+
+.effet-unique {
+  animation: scintillement 1.6s ease-in-out infinite;
+}
+
+@keyframes scintillement {
+  0%,
+  100% {
+    border-color: var(--color-clair);
+    box-shadow: 0 0 10px
+      color-mix(in oklab, var(--color-clair) 35%, transparent);
+  }
+  50% {
+    border-color: var(--color-menthe);
+    box-shadow: 0 0 30px
+      color-mix(in oklab, var(--color-menthe) 70%, transparent);
+  }
+}
+
+/* --- Mouvements réduits ------------------------------------------------------------------ */
+
+/* Le joueur a demandé à son système de limiter les animations (gêne, mal des transports) :
+   on les coupe. Le booster disparaît alors d'un coup (opacity 0 directement), et le
+   scintillement devient une bordure fixe. */
+@media (prefers-reduced-motion: reduce) {
+  .booster-s-ouvre {
+    opacity: 0;
+  }
+  .booster-s-ouvre .booster-decoupe,
+  .booster-s-ouvre .booster-haut,
+  .booster-s-ouvre .booster-cartes,
+  .booster-s-ouvre .booster-bas {
+    animation: none;
+  }
+  .carte-revelee {
+    animation: none;
+  }
+  .carte-sortante {
+    animation: none;
+    opacity: 0;
+  }
+  .effet-unique {
+    animation: none;
+    border-color: var(--color-clair);
+    box-shadow: 0 0 20px
+      color-mix(in oklab, var(--color-clair) 50%, transparent);
+  }
+}

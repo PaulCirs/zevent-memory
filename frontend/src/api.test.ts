@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   urlImage,
   versGrossesCartes,
+  versOuverture,
   versStock,
   type GrosseCarteJson,
+  type OuvertureJson,
 } from './api'
 
 // Une heure fixe, à la seconde ronde : l'en-tête HTTP Date n'a pas de millisecondes.
@@ -145,6 +147,74 @@ describe('versGrossesCartes', () => {
       versGrossesCartes([b, a], T0.toUTCString()).map((c) => c.cardId),
     ).toEqual([2, 1])
     expect(versGrossesCartes([], T0.toUTCString())).toEqual([])
+  })
+})
+
+describe('versOuverture', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: T0 })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const reponse = (prochaine: Date | null): OuvertureJson => ({
+    type_booster: 'golden',
+    cartes: [
+      {
+        position: 1,
+        card_id: 42,
+        number: '42',
+        name: 'Carte 42',
+        rarity: 'EPIC',
+        variant: 'unique',
+        image_large: 'large/42.webp',
+        image_thumb: 'thumb/42.webp',
+        nouvelle: true,
+      },
+    ],
+    stock: 3,
+    prochaine_recharge: prochaine === null ? null : prochaine.toISOString(),
+  })
+
+  it('passe les noms en camelCase et garde l’ordre des cartes', () => {
+    const json = reponse(null)
+    json.cartes.push({ ...json.cartes[0], position: 2, card_id: 7 })
+
+    const ouverture = versOuverture(json, T0.toUTCString())
+
+    expect(ouverture).toEqual({
+      typeBooster: 'golden',
+      cartes: [
+        {
+          position: 1,
+          cardId: 42,
+          number: '42',
+          name: 'Carte 42',
+          rarity: 'EPIC',
+          variant: 'unique',
+          imageLarge: 'large/42.webp',
+          imageThumb: 'thumb/42.webp',
+          nouvelle: true,
+        },
+        expect.objectContaining({ position: 2, cardId: 7 }),
+      ],
+      stock: { stock: 3, prochaineRecharge: null },
+    })
+  })
+
+  it('recale l’heure du prochain booster comme versStock', () => {
+    // Le serveur avance de 5 min : son « dans 10 min » reste « dans 10 min ».
+    const serveur = new Date(T0.getTime() + 5 * MINUTE)
+
+    const ouverture = versOuverture(
+      reponse(new Date(serveur.getTime() + 10 * MINUTE)),
+      serveur.toUTCString(),
+    )
+
+    expect(ouverture.stock.prochaineRecharge).toEqual(
+      new Date(T0.getTime() + 10 * MINUTE),
+    )
   })
 })
 

@@ -58,7 +58,9 @@ export default function MiseEnPage({ joueur, onDeconnecte }: Props) {
   }
 
   return (
-    <div className="min-h-screen">
+    // Colonne flex sur toute la hauteur de l'écran : une page peut prendre la place qui
+    // reste sous la barre (flex-1), par exemple pour centrer son contenu verticalement.
+    <div className="flex min-h-screen flex-col">
       <BarreDuHaut stock={stock} onDeconnecte={onDeconnecte} />
       <Outlet context={contexte} />
     </div>

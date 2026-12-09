@@ -1,4 +1,9 @@
 @import 'tailwindcss';
+/* Les effets de l'ouverture (animations, golden, unique), en CSS classique dans leur propre
+   fichier : provisoires, ils seront remplacés d'un bloc. Importés ICI (et pas depuis un
+   composant) pour passer par Tailwind, qui fournit les var(--color-…) qu'ils utilisent.
+   Un @import doit venir avant toute autre règle du fichier : d'où sa place en tête. */
+@import './effets.css';
 
 /* Nos valeurs : univers ZEvent, noir teinté de vert et une gamme de verts, du plus profond
    (émeraude) au plus vif (citron), pour les dégradés. Chaque --color-xxx crée les classes
@@ -43,6 +48,10 @@
      on prend alors sa version éclaircie, epique-texte (4,9:1). */
   --color-epique: #e03038;
   --color-epique-texte: #f86a70;
+
+  /* Or du booster golden (effet provisoire, voir effets.css). Texte posé dessus :
+     sur-accent (presque noir, 11:1). */
+  --color-or: #f2c14e;
 }
 
 /* Nos propres classes, utilisables comme celles de Tailwind (et avec hover:, md:…). */
