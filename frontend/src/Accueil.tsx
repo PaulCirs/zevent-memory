@@ -5,18 +5,21 @@ import {
   dernieresGrossesCartes,
   ErreurApi,
   urlImage,
-  type Rarete,
   type Stock,
 } from './api'
 import { useMiseEnPage } from './contexte'
+import { COULEUR_RARETE, NOM_RARETE } from './raretes'
 import { formaterDuree, formaterIlYa, useMaintenant } from './temps'
+import VisuelBooster from './VisuelBooster'
 
 /** Page d'accueil : les boosters du joueur, les chances de la 5e carte, et les dernières
  * grosses cartes tirées. */
 export default function Accueil() {
   const { stock } = useMiseEnPage()
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 md:px-8 md:py-12 lg:gap-8">
+    // w-full : la mise en page est une colonne flex, où mx-auto seul réduirait la page à
+    // la largeur de son contenu.
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 md:px-8 md:py-12 lg:gap-8">
       {/* Téléphone et tablette : les blocs l'un sous l'autre. À partir de lg (1024 px) :
           côte à côte, les boosters prennent la place restante (flex-1), les chances une
           largeur fixe. Sans lg:items-…, une rangée flex étire ses enfants (stretch) : les
@@ -84,7 +87,24 @@ function TesBoosters({ stock }: { stock: Stock | null | undefined }) {
           du booster. Cette rangée a sa propre div (et pas la section) : si la section
           grandit, la rangée, elle, garde la hauteur du booster, et l'alignement tient. */}
       <div className="flex flex-col items-center gap-8 sm:flex-row sm:items-stretch">
-        <VisuelBooster />
+        {/* sm:self-start : le booster garde la hauteur que lui donne son format 3/4, au
+            lieu d'être étiré comme la colonne de texte (sm:items-stretch de sa rangée). */}
+        {disponible ? (
+          // Le booster mène aussi à la page d'ouverture. Doublon visuel du bouton « Ouvrir
+          // un booster » : masqué aux lecteurs d'écran (aria-hidden) et hors de la
+          // tabulation (tabIndex -1), pour ne pas annoncer deux fois le même lien.
+          <Link
+            to="/ouverture"
+            aria-hidden="true"
+            tabIndex={-1}
+            data-testid="booster-accueil"
+            className="rounded-2xl sm:self-start"
+          >
+            <VisuelBooster className="w-40 md:w-52" />
+          </Link>
+        ) : (
+          <VisuelBooster className="w-40 sm:self-start md:w-52" />
+        )}
 
         <div className="flex flex-col gap-4 sm:flex-1">
           {/* sm:my-auto : des marges automatiques en haut ET en bas prennent toute la place
@@ -164,48 +184,6 @@ function ProchaineRecharge({ prochaineRecharge }: { prochaineRecharge: Date }) {
       </strong>
     </>
   )
-}
-
-/** Visuel provisoire du booster : un sachet vert (le vrai arrivera plus tard). */
-function VisuelBooster() {
-  return (
-    // aria-hidden : purement décoratif, le titre « Tes boosters » dit déjà de quoi il s'agit.
-    // sm:self-start : le booster garde la hauteur que lui donne son format 3/4, au lieu
-    // d'être étiré comme la colonne de texte (sm:items-stretch de sa rangée).
-    <div
-      aria-hidden="true"
-      className="flex aspect-3/4 w-40 shrink-0 flex-col justify-between rounded-2xl border border-clair/40 bg-accent p-4 text-sur-accent shadow-lg shadow-emeraude/20 sm:self-start md:w-52"
-    >
-      <span className="text-xs font-semibold tracking-widest uppercase">
-        Booster
-      </span>
-      <span className="text-xl leading-tight font-bold">
-        ZEvent
-        <br />
-        Memory
-      </span>
-    </div>
-  )
-}
-
-// --- Raretés --------------------------------------------------------------------------------
-
-// Les noms affichés par le site d'origine (champ rarityLabel de data/cards/cards.json).
-const NOM_RARETE: Record<Rarete, string> = {
-  COMMON: 'Classique',
-  SPE: 'Spé',
-  RARE: 'Rare',
-  EPIC: 'Épique',
-}
-
-// Classes de couleur de chaque rareté (couleurs dans @theme de index.css). Écrites en
-// entier, jamais fabriquées (`text-${…}`) : Tailwind cherche les classes telles quelles dans
-// le code, et ne générerait pas une classe assemblée au moment de l'exécution.
-const COULEUR_RARETE: Record<Rarete, { texte: string; fond: string }> = {
-  COMMON: { texte: 'text-classique', fond: 'bg-classique' },
-  SPE: { texte: 'text-spe', fond: 'bg-spe' },
-  RARE: { texte: 'text-rare', fond: 'bg-rare' },
-  EPIC: { texte: 'text-epique-texte', fond: 'bg-epique' },
 }
 
 // --- Chances de la 5e carte -----------------------------------------------------------------

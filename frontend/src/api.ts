@@ -202,6 +202,82 @@ export function urlImage(chemin: string): string {
   return `/images/${chemin}`
 }
 
+export type TypeBooster = 'normal' | 'golden'
+
+/** Une des 5 cartes d'un booster qu'on vient d'ouvrir. */
+export type CarteOuverte = {
+  /** 1 à 5 : l'ordre de révélation. */
+  position: number
+  cardId: number
+  number: string
+  name: string
+  rarity: Rarete
+  variant: Variante
+  /** Chemins relatifs (« large/12-xxx.webp »), servis sous /images/ (voir urlImage). */
+  imageLarge: string
+  imageThumb: string
+  /** Le joueur ne possédait pas encore cette carte avant ce booster. */
+  nouvelle: boolean
+}
+
+/** Résultat d'une ouverture : les cartes, et le stock qui reste. */
+export type Ouverture = {
+  typeBooster: TypeBooster
+  cartes: CarteOuverte[]
+  stock: Stock
+}
+
+/** Une ouverture telle que l'API l'envoie (POST /api/boosters/open). */
+export type OuvertureJson = StockJson & {
+  type_booster: TypeBooster
+  cartes: {
+    position: number
+    card_id: number
+    number: string
+    name: string
+    rarity: Rarete
+    variant: Variante
+    image_large: string
+    image_thumb: string
+    nouvelle: boolean
+  }[]
+}
+
+/** Convertit la réponse de l'ouverture. Le stock restant est recalé comme dans versStock. */
+export function versOuverture(
+  json: OuvertureJson,
+  dateServeur: string | null,
+): Ouverture {
+  return {
+    typeBooster: json.type_booster,
+    cartes: json.cartes.map((carte) => ({
+      position: carte.position,
+      cardId: carte.card_id,
+      number: carte.number,
+      name: carte.name,
+      rarity: carte.rarity,
+      variant: carte.variant,
+      imageLarge: carte.image_large,
+      imageThumb: carte.image_thumb,
+      nouvelle: carte.nouvelle,
+    })),
+    stock: versStock(json, dateServeur),
+  }
+}
+
+/** Ouvre un booster. Lève une ErreurApi 409 si le joueur n'en a plus.
+ *
+ * L'ouverture est définitive dès que le serveur a répondu : les cartes sont déjà dans la
+ * collection, même si la page est fermée pendant l'animation.
+ */
+export async function ouvrirBooster(): Promise<Ouverture> {
+  const reponse = await appeler('/api/boosters/open', {})
+  return versOuverture(
+    (await reponse.json()) as OuvertureJson,
+    reponse.headers.get('Date'),
+  )
+}
+
 /** Chances qu'a la 5e carte d'un booster normal d'être de chaque rareté. */
 export type ChanceRarete = {
   rarity: Rarete
