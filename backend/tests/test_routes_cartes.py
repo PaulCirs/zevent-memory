@@ -3,12 +3,12 @@
 from datetime import datetime, timedelta
 
 import pytest
+from aides import maintenant, tirer
 from httpx2 import AsyncClient
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.main import app
-from app.models import BoosterOpening, BoosterType, Card, CardCopy, Rarity, User, Variant
+from app.models import BoosterType, Card, Rarity, User, Variant
 from app.regles import CINQUIEME_CARTE, REGLES, TAILLE_BOOSTER, Regles, TypeBooster
 from app.routes.boosters import get_regles
 from app.routes.cartes import NOMBRE_DERNIERES
@@ -18,93 +18,10 @@ pytestmark = pytest.mark.anyio
 URL = "/api/cartes/dernieres"
 URL_CHANCES = "/api/cartes/chances"
 
-
-# --- Fixtures et aides ----------------------------------------------------------------------
-
-
-@pytest.fixture
-async def cartes(session: AsyncSession) -> dict[str, Card]:
-    """Une carte par nom : commune, spe, rare, rare2, et 5 épiques (epique0 à epique4)."""
-    raretes = {
-        "commune": Rarity.COMMON,
-        "spe": Rarity.SPE,
-        "rare": Rarity.RARE,
-        "rare2": Rarity.RARE,
-    } | {f"epique{i}": Rarity.EPIC for i in range(TAILLE_BOOSTER)}
-    jeu = {
-        nom: Card(
-            external_id=f"test-{nom}",
-            number=f"T{position}",
-            name=f"Carte {nom}",
-            rarity=rarete,
-            image_large=f"large/{nom}.webp",
-            image_thumb=f"thumb/{nom}.webp",
-            position=position,
-        )
-        for position, (nom, rarete) in enumerate(raretes.items(), start=1)
-    }
-    session.add_all(jeu.values())
-    await session.flush()
-    return jeu
+# Fixtures cartes, alice, bob : conftest.py. Aides tirer, maintenant : aides.py.
 
 
-@pytest.fixture
-async def alice(client: AsyncClient, session: AsyncSession, cartes: dict[str, Card]) -> User:
-    """Alice (avec une majuscule) vient de s'inscrire : le client est connecté avec elle."""
-    reponse = await client.post(
-        "/api/inscription", json={"username": "Alice", "password": "un mot de passe long"}
-    )
-    assert reponse.status_code == 201
-    user = await session.scalar(select(User).where(User.username == "Alice"))
-    assert user is not None
-    return user
-
-
-@pytest.fixture
-async def bob(session: AsyncSession) -> User:
-    """Un autre joueur, jamais connecté (pas besoin de vrai mot de passe)."""
-    user = User(username="bob", password_hash="inutilisé")
-    session.add(user)
-    await session.flush()
-    return user
-
-
-async def maintenant(session: AsyncSession) -> datetime:
-    # now() = début de la transaction du test, que la route partage.
-    valeur: datetime | None = await session.scalar(select(func.now()))
-    assert valeur is not None
-    return valeur
-
-
-async def tirer(
-    session: AsyncSession,
-    joueur: User,
-    cartes: list[Card | tuple[Card, Variant]],
-    il_y_a: timedelta,
-) -> BoosterOpening:
-    """Enregistre un booster de `joueur` ouvert il y a `il_y_a`, sans passer par la route.
-
-    Les cartes prennent les positions 1, 2, 3… dans l'ordre donné. Une carte seule est
-    standard ; (carte, Variant.UNIQUE) donne un exemplaire unique.
-    """
-    quand = await maintenant(session) - il_y_a
-    ouverture = BoosterOpening(user_id=joueur.id, booster_type=BoosterType.NORMAL, opened_at=quand)
-    session.add(ouverture)
-    await session.flush()  # pour connaître ouverture.id
-    for position, element in enumerate(cartes, start=1):
-        carte, variante = element if isinstance(element, tuple) else (element, Variant.STANDARD)
-        session.add(
-            CardCopy(
-                card_id=carte.id,
-                owner_id=joueur.id,
-                opening_id=ouverture.id,
-                position=position,
-                variant=variante,
-                obtained_at=quand,
-            )
-        )
-    await session.flush()
-    return ouverture
+# --- Aides ----------------------------------------------------------------------------------
 
 
 async def noms(client: AsyncClient) -> list[str]:
