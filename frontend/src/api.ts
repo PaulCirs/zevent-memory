@@ -309,3 +309,50 @@ export async function chances(): Promise<Chances> {
     epiquesTotal: json.epiques_total,
   }
 }
+
+/** Une carte du catalogue, avec ce qu'en possède le joueur (page Collection). */
+export type CarteDeCollection = {
+  cardId: number
+  number: string
+  /** Envoyé même pour une carte manquante : c'est la page qui le cache (« ??? »). */
+  name: string
+  rarity: Rarete
+  imageThumb: string
+  /** 0 = carte manquante. */
+  exemplaires: number
+  /** Le joueur possède l'exemplaire unique au monde de cette carte. */
+  unique: boolean
+  /** Date du premier exemplaire obtenu, null si la carte manque. Sert seulement à trier :
+   * pas besoin de la recaler sur l'horloge du navigateur (l'ordre ne change pas). */
+  premiereObtention: Date | null
+}
+
+type CarteDeCollectionJson = {
+  card_id: number
+  number: string
+  name: string
+  rarity: Rarete
+  image_thumb: string
+  exemplaires: number
+  unique: boolean
+  premiere_obtention: string | null
+}
+
+/** Les cartes du catalogue, dans l'ordre d'affichage, possédées ou non. */
+export async function maCollection(): Promise<CarteDeCollection[]> {
+  const reponse = await appeler('/api/collection')
+  const json = (await reponse.json()) as CarteDeCollectionJson[]
+  return json.map((carte) => ({
+    cardId: carte.card_id,
+    number: carte.number,
+    name: carte.name,
+    rarity: carte.rarity,
+    imageThumb: carte.image_thumb,
+    exemplaires: carte.exemplaires,
+    unique: carte.unique,
+    premiereObtention:
+      carte.premiere_obtention === null
+        ? null
+        : new Date(carte.premiere_obtention),
+  }))
+}

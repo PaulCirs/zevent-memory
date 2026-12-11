@@ -1,15 +1,9 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import {
-  chances,
-  dernieresGrossesCartes,
-  ErreurApi,
-  urlImage,
-  type Stock,
-} from './api'
+import { chances, dernieresGrossesCartes, urlImage, type Stock } from './api'
 import { useMiseEnPage } from './contexte'
 import { COULEUR_RARETE, NOM_RARETE } from './raretes'
 import { formaterDuree, formaterIlYa, useMaintenant } from './temps'
+import { useDonnees } from './useDonnees'
 import VisuelBooster from './VisuelBooster'
 
 /** Page d'accueil : les boosters du joueur, les chances de la 5e carte, et les dernières
@@ -19,7 +13,7 @@ export default function Accueil() {
   return (
     // w-full : la mise en page est une colonne flex, où mx-auto seul réduirait la page à
     // la largeur de son contenu.
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 md:px-8 md:py-12 lg:gap-8">
+    <main className="mx-auto flex w-full max-w-page flex-col gap-6 px-4 py-8 md:px-8 md:py-12 lg:gap-8">
       {/* Téléphone et tablette : les blocs l'un sous l'autre. À partir de lg (1024 px) :
           côte à côte, les boosters prennent la place restante (flex-1), les chances une
           largeur fixe. Sans lg:items-…, une rangée flex étire ses enfants (stretch) : les
@@ -32,38 +26,6 @@ export default function Accueil() {
       <DernieresGrossesCartes />
     </main>
   )
-}
-
-/** Charge une donnée de l'API au premier affichage.
- *
- * Renvoie `donnees` (undefined tant que la réponse n'est pas arrivée) et `erreur` (null si
- * tout va bien). `charger` doit être une fonction définie hors du composant (comme
- * `chances` de api.ts) : elle n'est appelée qu'une fois.
- */
-function useDonnees<T>(charger: () => Promise<T>) {
-  const [donnees, setDonnees] = useState<T | undefined>(undefined)
-  const [erreur, setErreur] = useState<string | null>(null)
-
-  useEffect(() => {
-    // Si la page est quittée avant la réponse, on l'ignore : pas de mise à jour d'un
-    // composant qui n'est plus affiché.
-    let actif = true
-    charger().then(
-      (valeur) => {
-        if (actif) setDonnees(valeur)
-      },
-      (e: unknown) => {
-        if (actif) {
-          setErreur(e instanceof ErreurApi ? e.message : 'Erreur inattendue.')
-        }
-      },
-    )
-    return () => {
-      actif = false
-    }
-  }, [charger])
-
-  return { donnees, erreur }
 }
 
 // --- Tes boosters ---------------------------------------------------------------------------
