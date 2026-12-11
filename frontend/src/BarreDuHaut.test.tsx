@@ -7,6 +7,13 @@ const T0 = new Date('2026-12-05T12:00:00Z')
 const SECONDE = 1000
 const MINUTE = 60 * SECONDE
 
+/** L'heure actuelle (fausse horloge), arrondie à la seconde : l'heure d'un faux serveur.
+ * L'en-tête HTTP Date n'a pas de millisecondes : avec une heure non ronde, le décalage
+ * d'horloge calculé par le front serait faux de quelques ms, et un compte à rebours
+ * afficherait 1:00:01 au lieu de 1:00:00. */
+const maintenantArrondi = () =>
+  new Date(Math.floor(Date.now() / SECONDE) * SECONDE)
+
 /** Réponse de GET /api/boosters : `stock` boosters, le prochain dans `dans` ms. */
 function reponseStock(stock: number, dans: number | null, serveur = T0) {
   return () =>
@@ -39,10 +46,10 @@ async function ouvrirPopup() {
 
 describe('barre du haut', () => {
   beforeEach(() => {
-    // Fausse horloge, qui avance quand même avec le temps réel (shouldAdvanceTime) : les
-    // findBy… de Testing Library, qui attendent avec des setTimeout, continuent de marcher.
-    // vi.advanceTimersByTime fait en plus sauter le temps d'un coup.
-    vi.useFakeTimers({ now: T0, shouldAdvanceTime: true })
+    // Fausse horloge figée : le temps n'avance que par vi.advanceTimersByTime ou par les
+    // findBy… (voir src/test/setup.ts). Jamais avec le temps réel : un compte à rebours
+    // affiche donc toujours la même valeur, quelle que soit la vitesse de la machine.
+    vi.useFakeTimers({ now: T0 })
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -183,7 +190,7 @@ describe('barre du haut', () => {
           appels += 1
           return appels === 1
             ? reponseStock(3, 10 * SECONDE)()
-            : reponseStock(4, MINUTE, new Date(Date.now()))()
+            : reponseStock(4, MINUTE, maintenantArrondi())()
         },
       })
       afficher('/')
@@ -213,7 +220,7 @@ describe('barre du haut', () => {
           appels += 1
           return appels === 1
             ? reponseStock(3, 10 * SECONDE)()
-            : reponseStock(4, 60 * MINUTE, new Date(Date.now()))()
+            : reponseStock(4, 60 * MINUTE, maintenantArrondi())()
         },
       })
       afficher('/')

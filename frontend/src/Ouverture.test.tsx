@@ -165,9 +165,10 @@ function retournerDerniereCarte() {
 
 describe('ouverture', () => {
   beforeEach(() => {
-    // Fausse horloge qui avance quand même (shouldAdvanceTime) : les findBy… continuent
-    // de marcher. vi.advanceTimersByTime fait en plus sauter le temps d'un coup.
-    vi.useFakeTimers({ now: T0, shouldAdvanceTime: true })
+    // Fausse horloge figée : le temps n'avance que par vi.advanceTimersByTime ou par les
+    // findBy… (voir src/test/setup.ts). Jamais avec le temps réel : un compte à rebours
+    // affiche donc toujours la même valeur, quelle que soit la vitesse de la machine.
+    vi.useFakeTimers({ now: T0 })
     // Tout élément mesure LARGEUR_BOOSTER de large : c'est le booster qui nous intéresse.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
       width: LARGEUR_BOOSTER,
