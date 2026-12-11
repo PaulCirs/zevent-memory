@@ -149,7 +149,7 @@ export default function Ouverture() {
     // colonne flex), et justify-center y centre son contenu verticalement, au lieu de le
     // laisser collé en haut avec un grand vide dessous. w-full : sans lui, mx-auto dans une
     // colonne flex réduirait la page à la largeur de son contenu.
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center gap-4 px-4 py-6 md:px-8 md:py-8">
+    <main className="mx-auto flex w-full max-w-page flex-1 flex-col items-center justify-center gap-4 px-4 py-6 md:px-8 md:py-8">
       {/* Titre pour les lecteurs d'écran (sr-only : invisible à l'écran), le même à toutes
           les étapes. À l'écran, la page parle d'elle-même. */}
       <h1 className="sr-only">Ouverture d’un booster</h1>

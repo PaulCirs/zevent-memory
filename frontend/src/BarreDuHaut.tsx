@@ -9,7 +9,10 @@ type Props = {
 }
 
 /** Onglets du menu. Un onglet n'apparaît que quand sa page existe. */
-const ONGLETS = [{ adresse: '/', nom: 'Accueil' }]
+const ONGLETS = [
+  { adresse: '/', nom: 'Accueil' },
+  { adresse: '/collection', nom: 'Collection' },
+]
 
 export default function BarreDuHaut({ stock, onDeconnecte }: Props) {
   // Sur téléphone, le menu est replié derrière un bouton « Menu ».
@@ -32,9 +35,9 @@ export default function BarreDuHaut({ stock, onDeconnecte }: Props) {
     // sous la barre, à la place d'une bordure unie. after: = le pseudo-élément ::after.
     // bg-surface/80 + backdrop-blur : la barre laisse deviner, floutées, les lueurs du fond.
     <header className="relative bg-surface/80 backdrop-blur after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-linear-to-r after:from-transparent after:via-accent/60 after:to-transparent">
-      {/* max-w-6xl + mx-auto : contenu centré, 72rem (1152 px) de large au plus.
+      {/* max-w-page + mx-auto : contenu centré, aligné sur celui des pages (index.css).
           flex-wrap : sur un écran étroit, ce qui ne tient pas passe à la ligne. */}
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 md:px-8">
+      <div className="mx-auto flex max-w-page flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 md:px-8">
         <Link to="/" className="text-lg font-bold no-underline">
           ZEvent <span className="text-accent">Memory</span>
         </Link>
@@ -68,11 +71,13 @@ export default function BarreDuHaut({ stock, onDeconnecte }: Props) {
           {ONGLETS.map((onglet) => (
             // NavLink sait si son adresse est celle de la page en cours : il pose alors
             // aria-current="page" (annoncé par les lecteurs d'écran) et isActive.
-            // end : « / » n'est actif que sur / exactement, pas sur toutes les adresses.
+            // end pour « / » seulement : il n'est actif que sur / exactement (toutes les
+            // adresses commencent par /). « Collection », lui, reste actif sur le détail
+            // d'une carte (/collection/12).
             <NavLink
               key={onglet.adresse}
               to={onglet.adresse}
-              end
+              end={onglet.adresse === '/'}
               onClick={() => {
                 setMenuOuvert(false)
               }}

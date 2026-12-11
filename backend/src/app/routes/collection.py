@@ -1,5 +1,6 @@
 """Route de la collection du joueur connecté : GET /api/collection."""
 
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
@@ -25,6 +26,10 @@ class CarteDeCollection(BaseModel):
     # 0 = carte manquante.
     exemplaires: int
     unique: bool
+    # Date du PREMIER exemplaire obtenu (None pour une carte manquante), pour le tri
+    # « Date d'obtention » : la dernière carte DÉCOUVERTE passe en tête. Le dernier
+    # exemplaire ferait remonter une vieille carte à chaque doublon tiré.
+    premiere_obtention: datetime | None
 
 
 async def collection_du_joueur(db: AsyncSession, user_id: int) -> list[CarteDeCollection]:
@@ -41,6 +46,8 @@ async def collection_du_joueur(db: AsyncSession, user_id: int) -> list[CarteDeCo
             # count(*) FILTER (WHERE …) > 0 plutôt que bool_or() : bool_or() renverrait NULL
             # pour une carte sans exemplaire, count() renvoie toujours un nombre.
             func.count(CardCopy.id).filter(CardCopy.variant == Variant.UNIQUE) > 0,
+            # min() ignore les NULL : NULL seulement pour une carte sans exemplaire.
+            func.min(CardCopy.obtained_at),
         )
         # Jointure EXTERNE : toutes les cartes restent, même sans exemplaire.
         .outerjoin(
@@ -65,8 +72,9 @@ async def collection_du_joueur(db: AsyncSession, user_id: int) -> list[CarteDeCo
             image_thumb=carte.image_thumb,
             exemplaires=exemplaires,
             unique=unique,
+            premiere_obtention=premiere,
         )
-        for carte, exemplaires, unique in resultat
+        for carte, exemplaires, unique, premiere in resultat
     ]
 
 

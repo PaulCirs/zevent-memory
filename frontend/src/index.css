@@ -15,6 +15,10 @@
 @theme {
   --font-sans: 'Inter Variable', system-ui, sans-serif;
 
+  /* Largeur maximale du contenu des pages (et de la barre du haut, alignée dessus) : crée
+     la classe max-w-page. 96rem = 1536 px ; au-delà (grands écrans), marges des deux côtés. */
+  --container-page: 86rem;
+
   /* Fonds, du plus sombre au plus clair. */
   --color-fond: #060b08; /* fond des pages, presque noir */
   --color-surface: #0e1912; /* barre du haut, cartes posées sur le fond */
@@ -26,6 +30,10 @@
   --color-encre: #eaf6ee; /* texte principal (18:1 sur le fond) */
   --color-discret: #a1c4ae; /* texte secondaire (10:1 sur le fond) */
   --color-erreur: #ff7b72; /* messages d'erreur (7:1 sur la surface) */
+  /* Le total à atteindre dans un compteur (« /255 », « /116 »…). Violet : hors de la gamme
+     des verts et des couleurs de rareté, on ne le confond avec rien (7:1 sur la surface). */
+  --color-total: #9f7aea;
+  /* --color-total: #d0a8ff; */
 
   /* La gamme des verts, du plus profond au plus vif. */
   --color-emeraude: #10b981; /* vert profond : lueurs du fond, début des dégradés */

@@ -1,9 +1,9 @@
 """Tests de GET /api/collection (app.routes.collection)."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
-from aides import tirer
+from aides import maintenant, tirer
 from httpx2 import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -83,6 +83,8 @@ async def test_renvoie_tous_les_champs(
     collection = await lire(client)
 
     [ligne] = [carte for carte in collection if carte["card_id"] == rare.id]
+    # La date est vérifiée à part (format ISO, comparé en datetime plus bas).
+    assert ligne.pop("premiere_obtention") is not None
     assert ligne == {
         "card_id": rare.id,
         "number": rare.number,
@@ -293,3 +295,63 @@ async def test_une_vraie_ouverture_ajoute_cinq_exemplaires(
     assert sum(compte.values()) == TAILLE_BOOSTER
     assert {nom for nom, n in compte.items() if n} == {f"Carte epique{i}" for i in range(5)}
     assert await uniques(client) == {f"Carte epique{i}" for i in range(5)}
+
+
+# --- Date de première obtention -------------------------------------------------------------
+
+
+async def premieres_obtentions(client: AsyncClient) -> dict[str, datetime | None]:
+    """Date de première obtention par nom de carte."""
+    return {carte.name: carte.premiere_obtention for carte in await lire_typee(client)}
+
+
+async def test_carte_manquante_n_a_pas_de_date(
+    client: AsyncClient, alice: User, cartes: dict[str, Card]
+) -> None:
+    assert set((await premieres_obtentions(client)).values()) == {None}
+
+
+async def test_date_du_premier_exemplaire(
+    client: AsyncClient, session: AsyncSession, alice: User, cartes: dict[str, Card]
+) -> None:
+    rare = cartes["rare"]
+    # Ouvert dans le désordre : le doublon récent d'abord, le premier exemplaire ensuite.
+    await tirer(session, alice, [rare], il_y_a=timedelta(hours=1))
+    await tirer(session, alice, [rare], il_y_a=timedelta(days=3))
+    await tirer(session, alice, [rare], il_y_a=timedelta(days=1))
+
+    dates = await premieres_obtentions(client)
+
+    # Le plus ANCIEN : un doublon tiré ensuite ne change pas la date.
+    assert dates["Carte rare"] == await maintenant(session) - timedelta(days=3)
+
+
+async def test_date_propre_a_chaque_carte(
+    client: AsyncClient, session: AsyncSession, alice: User, cartes: dict[str, Card]
+) -> None:
+    await tirer(session, alice, [cartes["commune"]], il_y_a=timedelta(days=2))
+    await tirer(session, alice, [cartes["rare"]], il_y_a=timedelta(hours=1))
+
+    dates = await premieres_obtentions(client)
+    instant = await maintenant(session)
+
+    assert dates["Carte commune"] == instant - timedelta(days=2)
+    assert dates["Carte rare"] == instant - timedelta(hours=1)
+    assert dates["Carte spe"] is None
+
+
+async def test_date_ignore_les_exemplaires_des_autres_joueurs(
+    client: AsyncClient,
+    session: AsyncSession,
+    alice: User,
+    bob: User,
+    cartes: dict[str, Card],
+) -> None:
+    rare = cartes["rare"]
+    # Bob l'a eue bien avant Alice : c'est la date d'Alice qui compte.
+    await tirer(session, bob, [rare], il_y_a=timedelta(days=10))
+    await tirer(session, alice, [rare], il_y_a=timedelta(hours=1))
+
+    dates = await premieres_obtentions(client)
+
+    assert dates["Carte rare"] == await maintenant(session) - timedelta(hours=1)
